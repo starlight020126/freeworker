@@ -95,6 +95,21 @@ namespace Freeworker
         {
             double width = Math.Min(388, Math.Max(244, a.Width - 44));
             double height = Math.Min(280, Math.Max(160, a.Height - 44));
+            if(z.CategoryId==5)
+            {
+                width=Math.Min(width,244);height=Math.Min(height,164);
+                foreach(var sibling in l.Zones.Where(k=>k!=z).OrderByDescending(k=>k.Left).ThenBy(k=>k.Top))
+                {
+                    double left=sibling.Left-width-12;
+                    double top=sibling.Top;
+                    var proposed=new Rect(left,top,width,height);
+                    var pad=proposed;pad.Inflate(5,5);
+                    if(a.Contains(proposed) && l.Zones.All(k=>k==z||!pad.IntersectsWith(new Rect(k.Left,k.Top,k.Width,k.Collapsed?48:k.Height))))
+                    {
+                        z.Left=left;z.Top=top;z.Width=width;z.Height=height;return;
+                    }
+                }
+            }
             z.Width = width; z.Height = height;
             for (double x = a.Right - width - 22; x >= a.Left; x -= width + 12)
                 for (double y = a.Top + 22; y + height <= a.Bottom; y += 24)

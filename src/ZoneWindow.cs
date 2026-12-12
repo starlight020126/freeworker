@@ -37,7 +37,7 @@ namespace Freeworker
             Title="freeworker · "+zone.Title;
             ShowInTaskbar=false;ShowActivated=false;WindowStartupLocation=WindowStartupLocation.Manual;
             SourceInitialized+=delegate{Shell.Attach(this);};
-            header=Ui.Box(null,"Transparent",12);
+            header=Ui.Box(null,"Transparent",ZoneGlass.Radius-1);
             header.Height=46; header.MouseLeftButtonDown+=DragHeader;
             DockPanel.SetDock(header,Dock.Top);dock.Children.Add(header);
             pageText=Ui.Text("",11,"White").Margin(4,0,4);
@@ -47,13 +47,13 @@ namespace Freeworker
                 VerticalScrollBarVisibility=ScrollBarVisibility.Hidden, Background=Brushes.Transparent, Margin=new Thickness(6,5,6,10),
                 PanningMode=PanningMode.VerticalOnly, CanContentScroll=false };
             viewer.Content=tiles;dock.Children.Add(viewer);
-            panel=Ui.Box(dock,"Transparent",14);
+            panel=Ui.Box(dock,"Transparent",ZoneGlass.Radius);
             panel.BorderBrush=Brushes.Transparent; panel.BorderThickness=new Thickness(1);
             root.Children.Add(panel);
             grip=Ui.ResizeGrip();grip.DragDelta+=ResizeZone;
             grip.DragStarted+=delegate{Changing=true;};
             grip.DragCompleted+=delegate{Changing=false; SavePosition();};root.Children.Add(grip);
-            highlight=Ui.Box(Ui.Text("松开鼠标，添加到分区",15,"White",true).Center(),"#D84648BD",14);
+            highlight=Ui.Box(Ui.Text("松开鼠标，添加到分区",15,"White",true).Center(),"#D84648BD",ZoneGlass.Radius);
             highlight.IsHitTestVisible=false;highlight.Visibility=Visibility.Collapsed;
             root.Children.Add(highlight);
             Glass=new ZoneGlass(root,46);Content=Glass;
@@ -184,7 +184,7 @@ namespace Freeworker
             artwork.Children.Add(img);
             var col=Ui.Col(artwork,name);
             var icon=Ui.Box(col,"Transparent",8);
-            icon.ToolTip=path;icon.Tag=path;icon.Width=width;icon.Height=size+50;
+            icon.ToolTip=SystemItems.Label(path)??path;icon.Tag=path;icon.Width=width;icon.Height=size+50;
             icon.Cursor=Cursors.Hand;icon.Focusable=true;icon.FocusVisualStyle=null;
             System.Windows.Automation.AutomationProperties.SetName(icon,DesktopScan.Label(path));
             icon.GotKeyboardFocus+=delegate{icon.Background=Ui.B("#34FFFFFF");};

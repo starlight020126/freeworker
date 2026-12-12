@@ -40,8 +40,9 @@ namespace Freeworker
                 new LayoutStore(Path.Combine(root,"layout.json")).Save(layout);
                 using(var ev=new EventWaitHandle(false,EventResetMode.AutoReset))
                 {
-                    var app=new Host(root,ev);
-                    app.ScanDesktop=()=>DesktopScan.FolderFiles(desk);
+                    bool shown=true;
+                    var app=new Host(root,ev,new DesktopMode(root,()=>shown,v=>{shown=v;return true;}));
+                    app.ScanDesktop=()=>DesktopScan.FolderFiles(desk).Concat(new[]{SystemItems.Computer,SystemItems.Bin}).ToList();
                     app.Startup+=delegate{app.Dispatcher.BeginInvoke(new Action(()=>app.CheckUi(desk,watch)));};
                     app.Run();
                 }
@@ -59,14 +60,23 @@ namespace Freeworker
         async void CheckUi(string desk,string watch)
         {
             try{
-                await Await(()=>Data.Zones.Count==5 && Items(Data.Zones[3]).Count==1,"desktop + watched folder");
+                await Await(()=>Data.Zones.Count==6 && Items(Data.Zones[3]).Count==1,"desktop + watched folder");
                 hub.ShowActivated=false;hub.ShowInTaskbar=false;hub.Opacity=0;
                 hub.WindowStartupLocation=WindowStartupLocation.Manual;hub.Top=-8000;hub.Left=-8000;
                 foreach(var w in windows.Values) w.Opacity=0;
                 hub.Show();hub.Render();ToggleHidden();await Task.Delay(650);
                 var d=Data.Zones[0];var pin=Data.Zones[2];
                 var zw=windows[d];
-                if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=5||!Hotkey && hwnd==IntPtr.Zero)throw new Exception("Initial windows");
+                if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=6||!Hotkey && hwnd==IntPtr.Zero)throw new Exception("Initial windows");
+                var sys=Data.Zones.Single(z=>z.CategoryId==5);
+                if(!HidingIcons||!sys.Paths.Contains(SystemItems.Bin)||!sys.Paths.Contains(SystemItems.Computer))throw new Exception("system item migration");
+                if(!Descendants<Border>(zw).Any(b=>b.CornerRadius.TopLeft==7))throw new Exception("new radius");
+                ToggleHidden();if(HidingIcons)throw new Exception("desktop not restored");
+                ToggleHidden();if(!HidingIcons)throw new Exception("desktop not hidden");
+                ToggleIcons();if(HidingIcons)throw new Exception("switch off");
+                ToggleIcons();if(!HidingIcons)throw new Exception("switch on");
+                Console.WriteLine("OK system zone and reversible switching");
+                await Task.Delay(150);
                 Capture("dashboard",hub);Capture("zone",zw);
                 CapturePreview();
                 if(Descendants<TextBlock>(zw).Any(t=>t.Text=="4") ||
@@ -123,7 +133,7 @@ namespace Freeworker
                 if(File.ReadAllText(path)!="test")throw new Exception("Source changed");
                 Data=new Layout{Hidden=true};initial=true;
                 MergeDesktop(ScanDesktop());
-                if(Data.Zones.Count!=3 || Data.Zones.Sum(z=>z.Paths.Count)!=11 || initial)throw new Exception("first scan");
+                if(Data.Zones.Count!=4 || Data.Zones.Sum(z=>z.Paths.Count)!=13 || initial)throw new Exception("first scan");
                 Console.WriteLine("OK first desktop arrangement");
                 Console.WriteLine("freeworker UI integration passed.");result=0;
             }
@@ -151,7 +161,7 @@ namespace Freeworker
                 ctx.DrawRectangle(bg,null,new Rect(0,0,width,height));
                 DrawWindow(ctx,hub,18,18);
                 int y=30;
-                foreach(int i in new[]{0,1,4}){
+                foreach(int i in new[]{0,1,5}){
                     var z=Data.Zones[i]; z.Height=201; z.Width=392;
                     var w=windows[z];w.ApplyPosition();w.UpdateLayout();
                     w.Glass.Transition(i==1,false);

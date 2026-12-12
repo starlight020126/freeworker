@@ -47,9 +47,16 @@ namespace Freeworker
         {
             if (String.IsNullOrWhiteSpace(path)) return null;
             path = path.Trim();
+            // Virtual shell objects are not filesystem paths. Keep only known IDs.
+            if (path.StartsWith("::", StringComparison.Ordinal))
+                return SystemItems.Is(path) ? path : null;
             if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return null;
             // A drive root such as D:\ must not become D: (a drive-relative path).
-            string root = Path.GetPathRoot(path);
+            string root;
+            try {root=Path.GetPathRoot(path);}
+            catch(ArgumentException){return null;}
+            catch(NotSupportedException){return null;}
+            catch(PathTooLongException){return null;}
             return path.Length > root.Length ? path.TrimEnd('\\', '/') : path;
         }
 
@@ -90,7 +97,7 @@ namespace Freeworker
             Width = Bounded(Width, 180, 32768, 380);
             Height = Bounded(Height, 100, 32768, 280);
             Folder = CleanPath(Folder) ?? "";
-            if (CategoryId < -1 || CategoryId > 4 || Folder.Length > 0) CategoryId = -1;
+            if (CategoryId < -1 || CategoryId >= DesktopScan.Categories.Length || Folder.Length > 0) CategoryId = -1;
             Paths = CleanPaths(Paths);
             if (Folder.Length > 0 && Paths.Count != 0) Paths.Clear();
         }
@@ -106,6 +113,7 @@ namespace Freeworker
         public bool FadeContents;
         public int IconSize = 40;
         public bool AutoSort = true;
+        public bool OnlyZones = true;
         public List<string> Excluded = new List<string>();
         public List<string> Managed = new List<string>();
 
@@ -221,7 +229,7 @@ namespace Freeworker
     public static class DesktopScan
     {
         public static readonly string[] Categories = {
-            "快捷方式与程序", "文档", "图片与影音", "文件夹", "其他"
+            "快捷方式与程序", "文档", "图片与影音", "文件夹", "其他", "系统"
         };
 
         static readonly HashSet<string> Apps = Extensions(".lnk .url .exe .appref-ms .msc .com .cmd .bat .msi .msix .appx .website .scf .pif");
@@ -241,6 +249,7 @@ namespace Freeworker
         {
             path = Zone.CleanPath(path);
             if (path == null) return 4;
+            if (SystemItems.Is(path)) return 5;
             if (Directory.Exists(path)) return 3;
             string ext = Path.GetExtension(path);
             if (Apps.Contains(ext)) return 0;
@@ -253,6 +262,7 @@ namespace Freeworker
         {
             path = Zone.CleanPath(path);
             if (path == null) return "";
+            if (SystemItems.Is(path)) return SystemItems.Label(path);
             string name = Path.GetFileName(path);
             if (String.IsNullOrEmpty(name)) return path;
             string ext = Path.GetExtension(name);
@@ -303,6 +313,7 @@ namespace Freeworker
                 if(shared == null) return null;
                 result.AddRange(shared);
             }
+            result.AddRange(SystemItems.Desktop());
             return result;
         }
     }

@@ -10,6 +10,7 @@ namespace Freeworker
     // Only the color layer and optional foreground fade. No desktop capture or wallpaper polling.
     internal sealed class ZoneGlass:Grid
     {
+        internal const double Radius=7;
         readonly Border shade;
         readonly Grid contents;
         Layout settings;
@@ -20,10 +21,10 @@ namespace Freeworker
             contents=foreground;
             // A zero-alpha layered window is click-through on Windows. Keep a one-step
             // alpha hit surface even when the visible background and icons fade completely.
-            Children.Add(Ui.Box(null,"#01000000",14));
-            var band=Ui.Box(null,"#0EFFFFFF",12);
+            Children.Add(Ui.Box(null,"#01000000",Radius));
+            var band=Ui.Box(null,"#0EFFFFFF",Radius-1);
             band.Height=headerHeight;band.VerticalAlignment=VerticalAlignment.Top;
-            shade=Ui.Box(band,"Transparent",14);
+            shade=Ui.Box(band,"Transparent",Radius);
             shade.BorderThickness=new Thickness(1);shade.BorderBrush=Ui.B("#40FFFFFF");
             shade.IsHitTestVisible=false;
             Children.Add(shade);

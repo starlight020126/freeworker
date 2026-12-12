@@ -16,7 +16,8 @@ namespace Freeworker
         {return MessageBox.Show(text,"freeworker",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;}
         public void Help()
         {
-            Info("自动整理会按类型收录桌面上的可见文件、文件夹和快捷方式。手动调整的归属优先。\n\n"+
+            Info("自动整理也会收录回收站和桌面上的此电脑。手动调整的归属优先。\n\n"+
+                "「只显示分区」会暂时收起 Windows 图标。隐藏分区或退出时恢复原来的显示状态。\n\n"+
                 "新建分区后可从资源管理器拖入项目，也可以在分区间拖动。移除仅取消显示，不会删除原文件。\n\n"+
                 "关联文件夹会显示该目录的第一层内容，每隔约 3 秒更新。要更改文件，请打开源文件夹。\n\n"+
                 "拖标题移动，拖右下角缩放。双击标题折叠，双击图标打开，右键查看更多操作。\n\n"+
@@ -76,6 +77,10 @@ namespace Freeworker
                 menu.Items.Add(Ui.Item("添加文件夹图标…",delegate{
                     var path=PickFolder("选择要添加到分区的文件夹图标");if(path!=null)Pin(z,new[]{path});
                 }));
+                var system=Ui.Item("添加系统图标",null);
+                foreach(string item in new[]{SystemItems.Computer,SystemItems.Bin})
+                    system.Items.Add(Ui.Item(SystemItems.Label(item),()=>Pin(z,new[]{item}),!z.Paths.Contains(item,Organizer.Paths)));
+                menu.Items.Add(system);
                 menu.Items.Add(Ui.Item("按名称排序",delegate{
                     z.Paths.Sort((a,b)=>StringComparer.CurrentCultureIgnoreCase.Compare(DesktopScan.Label(a),DesktopScan.Label(b)));
                     Update(true);
@@ -91,14 +96,16 @@ namespace Freeworker
         {
             var menu=Ui.Menu(at,mouse);
             menu.Items.Add(Ui.Item("打开",()=>Open(path,false)));
-            menu.Items.Add(Ui.Item("在资源管理器中定位",()=>Open(path,true)));
-            menu.Items.Add(Ui.Item("复制完整路径",delegate{try{Clipboard.SetText(path);}catch(Exception ex){Info(ex.Message);}}));
+            if(!SystemItems.Is(path)){
+                menu.Items.Add(Ui.Item("在资源管理器中定位",()=>Open(path,true)));
+                menu.Items.Add(Ui.Item("复制完整路径",delegate{try{Clipboard.SetText(path);}catch(Exception ex){Info(ex.Message);}}));
+            }
             var move=Ui.Item(Organizer.Mirror(z)?"固定到分区":"移到分区",null);
             foreach(var target in Data.Zones.Where(a=>a!=z&&!Organizer.Mirror(a)))
                 move.Items.Add(Ui.Item(target.Title,()=>Pin(target,new[]{path})));
             if(move.Items.Count>0)menu.Items.Add(move);
             if(!Organizer.Mirror(z)){
-                menu.Items.Add(new Separator());menu.Items.Add(Ui.Item("从分区移除（保留原文件）",()=>Unpin(z,path)));
+                menu.Items.Add(new Separator());menu.Items.Add(Ui.Item(SystemItems.Is(path)?"从分区移除":"从分区移除（保留原文件）",()=>Unpin(z,path)));
             }
             menu.IsOpen=true;
         }
@@ -154,29 +161,14 @@ namespace Freeworker
             }catch(Exception ex){Info("未能设置登录启动。\n"+ex.Message);}
             hub.Render();
         }
-        string Marker{get{return Path.Combine(folder,"restore-desktop.flag");}}
         public void ToggleIcons()
         {
-            if(HidingIcons){RestoreIcons();hub.Render();return;}
-            bool? visible=Shell.DesktopIconsVisible();
-            if(visible!=true){Info(visible==false?"Windows 已隐藏桌面图标，将保留这个设置。":"无法读取图标状态。请使用 Windows 桌面右键菜单中的「查看 → 显示桌面图标」。");return;}
-            if(!Ask("暂时隐藏 Windows 桌面上的全部原始图标（包括回收站等系统图标）？\n\n分区仍会显示。正常退出 freeworker 时会恢复，也可以在托盘菜单中提前恢复。"))return;
-            try{
-                Directory.CreateDirectory(folder);File.WriteAllText(Marker,"visible");
-                HidingIcons=true;
-                if(!Shell.SetDesktopIconsVisible(false)){RestoreIcons(); Info("Windows 没有确认隐藏图标。可右键桌面，选择「查看 → 显示桌面图标」。");}
-            }catch(Exception ex){Info(ex.Message);}
-            hub.Render();
+            Data.OnlyZones=!Data.OnlyZones;
+            Update(true);
         }
         public void RestoreIcons(bool silent=false)
         {
-            if(!HidingIcons)return;
-            if(Shell.SetDesktopIconsVisible(true))
-            {
-                HidingIcons=false;
-                try{File.Delete(Marker);}catch{}
-            }
-            else if(!silent)Info("暂时无法恢复系统图标。请在桌面空白处右键，选择「查看 → 显示桌面图标」。");
+            if(!desktop.Restore()&&!silent)Info("暂时无法恢复系统图标。请在桌面空白处右键，选择「查看 → 显示桌面图标」。");
         }
     }
 }

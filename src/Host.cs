@@ -19,7 +19,10 @@ namespace Freeworker
     internal sealed partial class Host:Application
     {
         public Layout Data;
-        public bool Quitting,Hotkey,HidingIcons;
+        public bool Quitting,Hotkey;
+        readonly DesktopMode desktop;
+        public bool HidingIcons {get{return desktop.Owns;}}
+        bool soloActive, modeWarning;
         public readonly IconLoader Icons=new IconLoader();
         readonly Dictionary<Zone,ZoneWindow> windows=new Dictionary<Zone,ZoneWindow>();
         readonly Dictionary<Zone,List<string>> mirrors=new Dictionary<Zone,List<string>>();
@@ -40,8 +43,9 @@ namespace Freeworker
         [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr hwnd,int id,uint modifiers,uint key);
         [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr hwnd,int id);
         internal Func<List<string>> ScanDesktop=DesktopScan.Files;
-        public Host(string settingsFolder,EventWaitHandle signal)
+        public Host(string settingsFolder,EventWaitHandle signal,DesktopMode icons=null)
         {
+            desktop=icons??new DesktopMode(settingsFolder,Shell.DesktopIconsVisible,Shell.SetDesktopIconsVisible);
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
             folder=settingsFolder;store=new LayoutStore(Path.Combine(folder,"layout.json"));
             showEvent=signal;
@@ -63,7 +67,7 @@ namespace Freeworker
             MakeTray();
             waitHandle=ThreadPool.RegisterWaitForSingleObject(showEvent,delegate {Dispatcher.BeginInvoke(new Action(ShowHub));},null,-1,false);
             SystemEvents.DisplaySettingsChanged+=OnDisplay;
-            if(File.Exists(Marker)) {HidingIcons=true; RestoreIcons();}
+            if(HidingIcons)RestoreIcons();
             Update(false);
             if(initial || !args.Args.Contains("--background"))ShowHub();
             if(warning!=null)Info(warning);
@@ -104,11 +108,11 @@ namespace Freeworker
             var visible=menu.Items.Add("",null,delegate{ToggleHidden();});
             var locked=menu.Items.Add("",null,delegate{ToggleLock();});
             menu.Items.Add("刷新分区",null,delegate{Refresh();});
-            var restore=menu.Items.Add("恢复系统桌面图标",null,delegate{RestoreIcons();Update(false);});
+            var restore=menu.Items.Add("同时显示 Windows 原图标",null,delegate{Data.OnlyZones=false;Update(true);});
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出 freeworker",null,delegate{Quit();});
             menu.Opening+=delegate{
-                visible.Text=Data.Hidden?"显示所有分区":"隐藏所有分区";
+                visible.Text=Data.Hidden?"显示所有分区":Data.OnlyZones?"切回原桌面":"隐藏所有分区";
                 locked.Text=Data.Locked?"解锁布局":"锁定布局";restore.Visible=HidingIcons;
             };
             tray=new Forms.NotifyIcon{Icon=trayIcon,Text="freeworker · 双击管理桌面分区",ContextMenuStrip=menu,Visible=true};
@@ -211,6 +215,7 @@ namespace Freeworker
                     mirrors[z]=items;
                     ZoneWindow w;
                     if(windows.TryGetValue(z,out w))w.Render();
+                    SyncDesktop();
                     if(hub.IsVisible&&!hub.Settings)hub.Render();
                 }));
             });
@@ -236,8 +241,27 @@ namespace Freeworker
                 if(Data.Hidden){if(w.IsVisible)w.Hide();}
                 else if(!w.IsVisible)w.Show();
             }
+            SyncDesktop();
             if(hub.IsVisible)hub.Render();
             if(save)Schedule();
+        }
+        void SyncDesktop()
+        {
+            bool wanted=Data.OnlyZones&&!Data.Hidden&&Data.Zones.Any(z=>Items(z).Count>0);
+            if(!wanted)
+            {
+                soloActive=false;
+                if(HidingIcons)RestoreIcons();
+                modeWarning=false;
+                return;
+            }
+            if(soloActive||modeWarning)return;
+            soloActive=desktop.Activate();
+            if(!soloActive)
+            {
+                modeWarning=true;
+                Info("Windows 暂时无法收起系统图标。可在偏好设置中重新开启「只显示分区」，或使用桌面右键菜单中的「查看 → 显示桌面图标」。");
+            }
         }
         public void ToggleHidden(){Data.Hidden=!Data.Hidden;Update(true);}
         public void ToggleLock(){Data.Locked=!Data.Locked;Update(true);}

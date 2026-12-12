@@ -14,11 +14,19 @@ namespace Freeworker
 {
     public static class Shell
     {
+        static bool FileSystemPath(string path)
+        {
+            if (String.IsNullOrWhiteSpace(path)) return false;
+            if (path.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+            return path.Length >= 3 && Char.IsLetter(path[0]) && path[1] == ':' &&
+                (path[2] == '\\' || path[2] == '/');
+        }
+
         // Request icons, never file previews. Shell extensions can perform I/O,
         // so the caller runs this on a background STA. Only frozen images cross threads.
         public static ImageSource FileIcon(string path, int pixels)
         {
-            if (String.IsNullOrWhiteSpace(path)) return null;
+            if (!SystemItems.Is(path) && !FileSystemPath(path)) return null;
             try
             {
                 IShellItemImageFactory factory = null;
@@ -63,7 +71,7 @@ namespace Freeworker
 
         static string ExistingPath(string path)
         {
-            if (String.IsNullOrWhiteSpace(path) || !Path.IsPathRooted(path))
+            if (!FileSystemPath(path))
                 throw new ArgumentException("需要完整的文件或文件夹路径。");
             path = Path.GetFullPath(path);
             if (!File.Exists(path) && !Directory.Exists(path))
@@ -73,6 +81,15 @@ namespace Freeworker
 
         public static void Open(string path)
         {
+            if (SystemItems.Is(path))
+            {
+                // Supply a fixed Explorer argument, never an arbitrary shell URI.
+                string target = String.Equals(path, SystemItems.Bin, StringComparison.OrdinalIgnoreCase)
+                    ? SystemItems.Bin : SystemItems.Computer;
+                string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+                using (Process.Start(new ProcessStartInfo(explorer, target) { UseShellExecute = true })) { }
+                return;
+            }
             path = ExistingPath(path);
             // Keep paths separate from command line arguments, including for linked apps.
             ProcessStartInfo info = new ProcessStartInfo(path) { UseShellExecute = true };

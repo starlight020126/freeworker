@@ -38,7 +38,7 @@ namespace Freeworker
                 var effect=Effect(e,z);
                 if(effect==DragDropEffects.None)return;
                 var files=current!=null?new[]{current}:e.Data.GetData(DataFormats.FileDrop) as string[];
-                if(files==null || files.Length==0 || files.Any(f=>String.IsNullOrWhiteSpace(f)||!Path.IsPathRooted(f)))return;
+                if(files==null || files.Length==0 || files.Any(f=>String.IsNullOrWhiteSpace(f)||(!SystemItems.Is(f)&&!Path.IsPathRooted(f))))return;
                 host.Pin(z,files,before);e.Effects=effect;
             }
             catch(COMException){}

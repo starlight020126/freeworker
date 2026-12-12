@@ -66,13 +66,13 @@ namespace Freeworker
             }
             else if(!Settings)
             {
-                var toggle=Ui.Btn(app.Data.Hidden?"显示分区":"隐藏分区",app.ToggleHidden,Ui.Pale,Ui.Accent,"#E6E4FD");
+                var toggle=Ui.Btn(app.Data.Hidden?"显示分区":app.Data.OnlyZones?"切回原桌面":"隐藏分区",app.ToggleHidden,Ui.Pale,Ui.Accent,"#E6E4FD");
                 var lockBtn=Ui.Btn(Ui.Row(Ui.Glyph(app.Data.Locked?"\uE72E":"\uE785",14,app.Data.Locked?Ui.Accent:Ui.Muted),
                     Ui.Text(app.Data.Locked?"布局已锁定":"锁定布局",13,app.Data.Locked?Ui.Accent:Ui.Muted).Margin(7)),app.ToggleLock);
                 var status=Ui.Row(Ui.Text(app.Hotkey?"Ctrl + Alt + Q":"托盘双击",12,Ui.Muted).Margin(9,0,0,0),Ui.Text(app.Hotkey?"切换显示":"打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.0.1   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.1   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
             shell.Children.Add(Settings?Preferences():Appearance?StylePage():Dashboard());
@@ -104,7 +104,7 @@ namespace Freeworker
         UIElement ZoneRow(Zone z)
         {
             bool folder=Organizer.Mirror(z);
-            string code=folder?"\uE8B7":z.CategoryId==-1?"\uECA5":new[]{"\uECAA","\uE8A5","\uEB9F","\uE8B7","\uE8A9"}[z.CategoryId];
+            string code=folder?"\uE8B7":z.CategoryId==-1?"\uECA5":new[]{"\uECAA","\uE8A5","\uEB9F","\uE8B7","\uE8A9","\uE7F4"}[z.CategoryId];
             var badge=Ui.Box(Ui.Glyph(code,19,"White"),Ui.Colors[z.Color],10);badge.Width=37;badge.Height=37;
             string sub=app.Kind(z);
             if(folder)sub+="   ·   "+DesktopScan.Label(z.Folder);
@@ -201,8 +201,8 @@ namespace Freeworker
         {
             var list=new StackPanel();
             list.Children.Add(Ui.Text("桌面与启动",16,Ui.Ink,true).Margin(2,4,0,12));
-            list.Children.Add(Setting("临时隐藏系统桌面图标","仅本次运行生效。正常退出时自动恢复原有显示状态。",
-                Switch(app.HidingIcons,app.ToggleIcons,"临时隐藏系统桌面图标")));
+            list.Children.Add(Setting("只显示分区","自动收起 Windows 原图标，隐藏分区或退出时恢复。",
+                Switch(app.Data.OnlyZones,app.ToggleIcons,"只显示分区")));
             list.Children.Add(Setting("登录时启动","登录 Windows 后在后台恢复桌面分区。",
                 Switch(app.AutoStart,app.StartWithWindows,"登录时启动")));
             list.Children.Add(Ui.Text("布局与数据",16,Ui.Ink,true).Margin(2,15,0,12));
