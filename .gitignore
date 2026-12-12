@@ -1,0 +1,25 @@
+# Local builds, debug artifacts and tool preferences
+/build/
+/build-*/
+**/bin/
+**/obj/
+.vs/
+.vscode/
+*.suo
+*.user
+*.pdb
+*.exe
+*.zip
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+
+# Personal desktop metadata, never part of the software
+layout.json*
+restore-desktop.flag
+before-import.json*
+last-error.txt
+*.bak
+.env
+.env.*

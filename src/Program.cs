@@ -1,0 +1,43 @@
+﻿using System;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+[assembly:AssemblyTitle("freeworker")]
+[assembly:AssemblyDescription("桌面分区与文件夹整理")]
+[assembly:AssemblyProduct("freeworker")]
+[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyFileVersion("1.0.0.0")]
+namespace Freeworker
+{
+    internal static class Program
+    {
+        [STAThread]
+        static int Main()
+        {
+            string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"freeworker");
+            try
+            {
+                bool first;
+                using(var mutex=new Mutex(true,@"Local\freeworker-54b99466a2d9",out first))
+                using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\freeworker-show-54b99466a2d9"))
+                {
+                    if(!first){signal.Set();return 0;}
+                    var app=new Host(root,signal);
+                    try{return app.Run();}
+                    finally
+                    {
+                        if(app.HidingIcons && !app.Quitting)app.RestoreIcons(true);
+                        mutex.ReleaseMutex();
+                    }
+                }
+            }
+            catch(Exception error)
+            {
+                try{Directory.CreateDirectory(root);File.WriteAllText(Path.Combine(root,"last-error.txt"),DateTime.Now+Environment.NewLine+error);}catch{}
+                MessageBox.Show("freeworker 遇到错误。\n\n"+error.Message+"\n\n错误记录目录："+root,"freeworker",MessageBoxButton.OK,MessageBoxImage.Warning);
+                return 1;
+            }
+        }
+    }
+}

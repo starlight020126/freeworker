@@ -1,0 +1,120 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+
+namespace Freeworker
+{
+    // All operations here change a layout, never the files it refers to.
+    internal static class Organizer
+    {
+        internal static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
+        internal static bool Mirror(Zone z) { return !String.IsNullOrWhiteSpace(z.Folder); }
+        internal static bool Sync(Layout layout, IList<string> desktop)
+        {
+            if (!layout.AutoSort || desktop == null) return false;
+            var current = new HashSet<string>(desktop, Paths);
+            var managed = new HashSet<string>(layout.Managed, Paths);
+            var skipped = new HashSet<string>(layout.Excluded, Paths);
+            var known = new HashSet<string>(Paths);
+            bool changed = false;
+            foreach (var zone in layout.Zones.Where(z => !Mirror(z)))
+            {
+                if (zone.Paths.RemoveAll(p => managed.Contains(p) && !current.Contains(p)) > 0) changed = true;
+                known.UnionWith(zone.Paths);
+            }
+            if (layout.Managed.RemoveAll(p => !current.Contains(p) || !known.Contains(p)) > 0) changed = true;
+            var groups = desktop.Where(p => !skipped.Contains(p) && !known.Contains(p))
+                .Distinct(Paths).GroupBy(DesktopScan.Category).OrderBy(g => g.Key);
+            foreach (var group in groups)
+            {
+                Zone z = layout.Zones.FirstOrDefault(a => !Mirror(a) && a.CategoryId == group.Key);
+                if (z == null)
+                {
+                    z = new Zone { CategoryId = group.Key, Color = group.Key, Title = DesktopScan.Categories[group.Key] };
+                    layout.Zones.Add(z);
+                }
+                var items = group.OrderBy(p => DesktopScan.Label(p), StringComparer.CurrentCultureIgnoreCase).ToList();
+                z.Add(items);
+                layout.Managed.AddRange(items);
+                changed = true;
+            }
+            return changed;
+        }
+        internal static void Pin(Layout layout, Zone target, IEnumerable<string> entries)
+        {
+            if (Mirror(target)) return;
+            var paths = new HashSet<string>(entries.Where(p => !String.IsNullOrWhiteSpace(p)), Paths);
+            foreach (var z in layout.Zones)
+                if (z != target && !Mirror(z)) z.Paths.RemoveAll(paths.Contains);
+            layout.Managed.RemoveAll(paths.Contains);
+            layout.Excluded.RemoveAll(paths.Contains);
+            target.Add(paths);
+        }
+        internal static void Unpin(Layout layout, Zone zone, IEnumerable<string> entries)
+        {
+            if (Mirror(zone)) return;
+            var paths = new HashSet<string>(entries, Paths);
+            zone.Paths.RemoveAll(paths.Contains);
+            layout.Managed.RemoveAll(paths.Contains);
+            var excluded = new HashSet<string>(layout.Excluded, Paths);
+            foreach (var path in paths) if (excluded.Add(path)) layout.Excluded.Add(path);
+        }
+        internal static void StopAuto(Layout layout)
+        {
+            layout.AutoSort = false;
+            // Keep current groups, including the category used when auto sorting resumes.
+        }
+        internal static bool Arrange(Layout layout, Rect area)
+        {
+            int n = layout.Zones.Count;
+            if (n == 0) return false;
+            const double gap = 12;
+            double margin = 22;
+            double w = Math.Max(244, area.Width - margin * 2), h = Math.Max(160, area.Height - margin * 2);
+            int maxCols = Math.Max(1, (int)((w + gap) / (244 + gap)));
+            int maxRows = Math.Max(1, (int)((h + gap) / (160 + gap)));
+            int rows = Math.Min(n, Math.Min(maxRows, Math.Max(1, (int)((h + gap) / 242))));
+            int cols = Math.Min(maxCols, (n + rows - 1) / rows);
+            rows = Math.Min(maxRows, (n + cols - 1) / cols);
+            double width = Math.Min(388, Math.Floor((w - gap * (cols - 1)) / cols));
+            double height = Math.Min(n == 1 ? 400 : 328, Math.Floor((h - gap * (rows - 1)) / rows));
+            for (int i = 0; i < n; i++)
+            {
+                var z = layout.Zones[i];
+                z.Width = width; z.Height = height;
+                int cell = i % (cols * rows);
+                int overflow = i / (rows * cols);
+                z.Left = area.Right - margin - width - (cell / rows) * (width + gap) - 14 * (overflow % 5);
+                z.Top = area.Top + margin + (cell % rows) * (height + gap) + 14 * (overflow % 5);
+                Clamp(z, new[] { area });
+            }
+            return n > cols * rows;
+        }
+        public static void Place(Layout l, Zone z, Rect a)
+        {
+            double width = Math.Min(388, Math.Max(244, a.Width - 44));
+            double height = Math.Min(280, Math.Max(160, a.Height - 44));
+            z.Width = width; z.Height = height;
+            for (double x = a.Right - width - 22; x >= a.Left; x -= width + 12)
+                for (double y = a.Top + 22; y + height <= a.Bottom; y += 24)
+                {
+                    var r = new Rect(x - 5, y - 5, width + 10, height + 10);
+                    if (l.Zones.All(k => k == z || !r.IntersectsWith(new Rect(k.Left, k.Top, k.Width, k.Collapsed ? 48 : k.Height))))
+                    { z.Left = x; z.Top = y; return; }
+                }
+            z.Left = a.Left + 34 + (l.Zones.Count * 29) % Math.Max(1, (int)(a.Width - width - 60));
+            z.Top = a.Top + 34 + (l.Zones.Count * 33) % Math.Max(1, (int)(a.Height - height - 60));
+            Clamp(z, new[] { a });
+        }
+        internal static void Clamp(Zone z, Rect[] screens)
+        {
+            var r = new Rect(z.Left, z.Top, z.Width, z.Collapsed ? 48 : z.Height);
+            Rect a = screens.OrderByDescending(s => { var i = Rect.Intersect(s,r); return i.IsEmpty ? 0 : i.Width*i.Height; }).First();
+            z.Width = Math.Min(Math.Max(244, z.Width), a.Width);
+            z.Height = Math.Min(Math.Max(160, z.Height), a.Height);
+            z.Left = Math.Max(a.Left, Math.Min(a.Right - z.Width, z.Left));
+            z.Top = Math.Max(a.Top, Math.Min(a.Bottom - (z.Collapsed ? 48 : z.Height), z.Top));
+        }
+    }
+}

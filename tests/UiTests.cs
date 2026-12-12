@@ -1,0 +1,173 @@
+﻿using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Linq;
+using System.Diagnostics;
+
+namespace Freeworker
+{
+    internal sealed partial class Host
+    {
+        static string dest;
+        static int result=1;
+        [STAThread] static int Main()
+        {
+            if(!Environment.GetCommandLineArgs().Contains("--background")) {Console.WriteLine("UiTests requires --background");return 2;}
+            dest=AppDomain.CurrentDomain.BaseDirectory;
+            string root=Path.Combine(dest,"ui-fixture-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try{
+                string watch=Directory.CreateDirectory(Path.Combine(root,"项目资料")).FullName;
+                string desk=Directory.CreateDirectory(Path.Combine(root,"示例桌面")).FullName;
+                foreach(string f in new[]{"项目进度.xlsx","周会记录.docx","交付清单.pdf","阅读笔记.txt","春日.png","演示视频.mp4","背景音乐.mp3"})
+                    File.WriteAllText(Path.Combine(desk,f),"test");
+                foreach(string f in new[]{"学习","设计素材","临时收件箱"})Directory.CreateDirectory(Path.Combine(desk,f));
+                File.WriteAllText(Path.Combine(watch,"计划.md"),"ok");
+                var layout=new Layout{Hidden=true};
+                var doc=new Zone{Title="文档",Color=0,CategoryId=1};
+                var media=new Zone{Title="图片与影音",Color=1,CategoryId=2};
+                var pins=new Zone{Title="常用工具",Color=2};
+                var mirror=new Zone{Title="本周项目",Color=4,Folder=watch};
+                layout.Zones.AddRange(new[]{doc,media,pins,mirror});
+                pins.Add(new[]{"notepad.exe","mspaint.exe","calc.exe"}.Select(f=>Path.Combine(Environment.SystemDirectory,f)));
+                new LayoutStore(Path.Combine(root,"layout.json")).Save(layout);
+                using(var ev=new EventWaitHandle(false,EventResetMode.AutoReset))
+                {
+                    var app=new Host(root,ev);
+                    app.ScanDesktop=()=>DesktopScan.FolderFiles(desk);
+                    app.Startup+=delegate{app.Dispatcher.BeginInvoke(new Action(()=>app.CheckUi(desk,watch)));};
+                    app.Run();
+                }
+            }catch(Exception ex){Console.WriteLine(ex);result=1;}
+            finally {Directory.Delete(root,true);}
+            return result;
+        }
+        static async Task Await(Func<bool> condition,string name)
+        {
+            var clock=Stopwatch.StartNew();
+            while(!condition() && clock.ElapsedMilliseconds<5500)await Task.Delay(50);
+            if(!condition())throw new InvalidOperationException("Timed out "+name);
+            Console.WriteLine("OK "+name);
+        }
+        async void CheckUi(string desk,string watch)
+        {
+            try{
+                await Await(()=>Data.Zones.Count==5 && Items(Data.Zones[3]).Count==1,"desktop + watched folder");
+                hub.ShowActivated=false;hub.ShowInTaskbar=false;hub.Opacity=0;
+                hub.WindowStartupLocation=WindowStartupLocation.Manual;hub.Top=-8000;hub.Left=-8000;
+                foreach(var w in windows.Values) w.Opacity=0;
+                hub.Show();hub.Render();ToggleHidden();await Task.Delay(650);
+                var d=Data.Zones[0];var pin=Data.Zones[2];
+                var zw=windows[d];
+                if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=5||!Hotkey && hwnd==IntPtr.Zero)throw new Exception("Initial windows");
+                Capture("dashboard",hub);Capture("zone",zw);
+                CapturePreview();
+                hub.Appearance=true;hub.Render();await Task.Delay(180);Capture("appearance",hub);
+                var sliders=Descendants<Slider>(hub).ToArray();
+                if(sliders.Length!=2 || sliders[0].Value!=85 || sliders[1].Value!=0)throw new Exception("wallpaper defaults");
+                sliders[0].Value=100;sliders[1].Value=24;
+                if(Data.Opacity!=0 || Data.HoverOpacity!=76)throw new Exception("sliders");
+                Data.FadeContents=true;ApplyGlass();zw.Glass.Transition(false,false);
+                if(zw.Glass.ContentAlpha!=0 || zw.Glass.BackgroundAlpha!=0 || zw.Glass.InputHitTest(new Point(9,54))==null)
+                    throw new Exception("transparent hit surface");
+                zw.Glass.Transition(true,true);await Task.Delay(340);
+                if(zw.Glass.ContentAlpha!=1||Math.Abs(zw.Glass.BackgroundAlpha-.76)>.01)throw new Exception("hover restoration");
+                zw.Glass.Transition(false,true);await Task.Delay(420);
+                if(zw.Glass.ContentAlpha!=0||zw.Glass.BackgroundAlpha!=0)throw new Exception("fade out");
+                sliders[1].Value=0;sliders[0].Value=85;Data.FadeContents=false;ApplyGlass();
+                hub.Appearance=false;Console.WriteLine("OK wallpaper controls, opacity endpoints, hover, fade, hit testing");
+                hub.Settings=true;hub.Render();await Task.Delay(100);Capture("settings",hub);
+                hub.Settings=false;hub.Render();
+                ToggleLock(); Opacity(92);IconSize(48); Fold(d);
+                if(zw.Height!=48 || !Data.Locked || !d.Collapsed) throw new Exception("Collapse");
+                Fold(d);ToggleLock();IconSize(40);
+                var last=d.Paths.Last();Pin(d,new[]{last},d.Paths[0]);
+                if(d.Paths[0]!=last)throw new Exception("reorder");
+                var path=d.Paths[0];
+                Pin(pin,new[]{path});Scan();await Await(()=>!scanning&&!d.Paths.Contains(path)&&pin.Paths.Contains(path),"pin overrides auto sort");
+                Unpin(pin,path);Scan();await Await(()=>!scanning&&!d.Paths.Contains(path)&&Data.Excluded.Contains(path),"exclusion");
+                File.WriteAllText(Path.Combine(watch,"会议纪要.txt"),"ok");
+                await Await(()=>Items(Data.Zones[3]).Count==2,"live update");
+                File.Delete(Path.Combine(watch,"会议纪要.txt"));Scan();
+                await Await(()=>Items(Data.Zones[3]).Count==1,"live removal");
+                var dir=Data.Zones[3];Directory.Move(watch,watch+"-offline");Scan();
+                await Await(()=>offline.Contains(dir),"disconnected folder");
+                if(Items(dir).Count!=1)throw new Exception("Lost last known snapshot");
+                Directory.Move(watch+"-offline",watch);Scan();await Await(()=>!offline.Contains(dir),"reconnect");
+                ToggleAuto();File.WriteAllText(Path.Combine(desk,"长标题与中文.txt"),"ok");Scan();
+                if(d.Paths.Count!=3)throw new Exception("auto disabled");
+                ToggleAuto();await Await(()=>d.Paths.Count==4,"auto enabled");
+                ToggleHidden();Flush();string warning;var saved=store.Load(out warning);
+                if(!saved.Hidden||saved.Opacity!=92||saved.Excluded.Count!=1||warning!=null)throw new Exception("Saved configuration");
+                if(File.ReadAllText(path)!="test")throw new Exception("Source changed");
+                Data=new Layout{Hidden=true};initial=true;
+                MergeDesktop(ScanDesktop());
+                if(Data.Zones.Count!=3 || Data.Zones.Sum(z=>z.Paths.Count)!=11 || initial)throw new Exception("first scan");
+                Console.WriteLine("OK first desktop arrangement");
+                Console.WriteLine("freeworker UI integration passed.");result=0;
+            }
+            catch(Exception ex){Console.WriteLine(ex);}
+            finally{Quit();}
+        }
+        static IEnumerable<T> Descendants<T>(DependencyObject obj) where T:DependencyObject
+        {
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(obj);i++){
+                var child=VisualTreeHelper.GetChild(obj,i);
+                if(child is T)yield return (T)child;
+                foreach(var item in Descendants<T>(child))yield return item;
+            }
+        }
+        void CapturePreview()
+        {
+            const int width=1160,height=694;
+            var preview=new DrawingVisual();
+            using(var ctx=preview.RenderOpen()){
+                var bg=new LinearGradientBrush();
+                bg.StartPoint=new Point(0,0);bg.EndPoint=new Point(1,0.84);
+                bg.GradientStops.Add(new GradientStop(Ui.B("#D6DFED").Color,0));
+                bg.GradientStops.Add(new GradientStop(Ui.B("#636CA5").Color,0.62));
+                bg.GradientStops.Add(new GradientStop(Ui.B("#24787F").Color,1));
+                ctx.DrawRectangle(bg,null,new Rect(0,0,width,height));
+                DrawWindow(ctx,hub,18,18);
+                int y=30;
+                foreach(int i in new[]{0,1,4}){
+                    var z=Data.Zones[i]; z.Height=201; z.Width=392;
+                    var w=windows[z];w.ApplyPosition();w.UpdateLayout();
+                    w.Glass.Transition(i==1,false);
+                    DrawWindow(ctx,w,738,y);y+=216;
+                }
+            }
+            var bmp=new RenderTargetBitmap(width*3/2,height*3/2,144,144,PixelFormats.Pbgra32);
+            bmp.Render(preview);var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+            using(var output=File.Create(Path.Combine(dest,"preview.png")))enc.Save(output);
+        }
+        static void DrawWindow(DrawingContext ctx,Window w,double x,double y)
+        {
+            var view=(FrameworkElement)w.Content;w.UpdateLayout(); view.UpdateLayout();
+            var box=new Rect(0,0,w.ActualWidth,w.ActualHeight);
+            ctx.DrawRectangle(new VisualBrush(view){Stretch=Stretch.Fill,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=box},
+                    null,new Rect(x,y,box.Width,box.Height));
+        }
+        static void Capture(string name,Window w)
+        {
+            var view=(FrameworkElement)w.Content;w.UpdateLayout();view.UpdateLayout();
+            int width=(int)w.ActualWidth;int height=(int)w.ActualHeight;
+            var b=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+            var v=new DrawingVisual();
+            using(var ctx=v.RenderOpen()){
+                ctx.DrawRectangle(new LinearGradientBrush(Ui.B("#D4DBEB").Color,Ui.B("#BEC9DF").Color,30),null,new Rect(0,0,width,height));
+                var rect=new Rect(0,0,width,height);
+                ctx.DrawRectangle(new VisualBrush(view){Stretch=Stretch.Fill,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=rect},null,rect);
+            }
+            b.Render(v);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(b));
+            using(var output=File.Create(Path.Combine(dest,name+".png")))encoder.Save(output);
+        }
+    }
+}

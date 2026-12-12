@@ -1,0 +1,5 @@
+* -text
+*.ico binary
+*.png binary
+*.cs diff=csharp
+*.md diff=markdown
