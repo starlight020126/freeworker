@@ -80,12 +80,13 @@ namespace Freeworker
                 await Task.Delay(150);
                 Capture("dashboard",hub);Capture("zone",zw);
                 CapturePreview();
+                VerifyInlineTitle(zw,d);
                 if(Descendants<TextBlock>(zw).Any(t=>t.Text=="4") ||
                    Descendants<TextBlock>(hub).Any(t=>t.Text.EndsWith(" 项")) ||
                    Descendants<Border>(zw).Any(b=>b.Width==5 && b.Height==17))
                     throw new Exception("Unexpected zone labels");
                 zw.Width=245;zw.Height=160;zw.UpdateLayout();
-                var list=Descendants<ScrollViewer>(zw).First();
+                var list=Descendants<ScrollViewer>(zw).Single(v=>v.Content is WrapPanel);
                 if(list.VerticalScrollBarVisibility!=ScrollBarVisibility.Hidden || list.ScrollableHeight<=0)
                     throw new Exception("Hidden scrolling");
                 list.ScrollToBottom();zw.UpdateLayout();await Task.Delay(100);
@@ -127,6 +128,11 @@ namespace Freeworker
                 ToggleLock(); Opacity(92);IconSize(48); Fold(d);
                 if(Descendants<Thumb>(zw).Any(g=>g.Tag is Vector && g.IsVisible))throw new Exception("locked grips");
                 if(zw.Height!=48 || !Data.Locked || !d.Collapsed) throw new Exception("Collapse");
+                DoubleTitle(zw,d);
+                var foldedBox=Descendants<TextBox>(zw).Single(t=>t.IsVisible);
+                foldedBox.Text="新名称";
+                EditorKey(foldedBox,System.Windows.Input.Key.Escape);
+                if(!d.Collapsed || d.Title!="文档" || zw.Height!=48)throw new Exception("locked folded editing");
                 ToggleLock();zw.UpdateLayout();
                 if(Descendants<Thumb>(zw).Count(g=>g.Tag is Vector && g.IsVisible)!=2)throw new Exception("collapsed resize");
                 Fold(d);IconSize(40);
@@ -159,6 +165,44 @@ namespace Freeworker
             }
             catch(Exception ex){Console.WriteLine(ex);}
             finally{Quit();}
+        }
+        static void DoubleTitle(ZoneWindow window,Zone z)
+        {
+            window.UpdateLayout();
+            var caption=Descendants<TextBlock>(window).First(b=>b.Text==z.Title&&b.IsVisible);
+            var args=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,
+                System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseDownEvent};
+            typeof(System.Windows.Input.MouseButtonEventArgs).GetProperty("ClickCount").SetValue(args,2,null);
+            caption.RaiseEvent(args);
+            window.UpdateLayout();
+        }
+        static void EditorKey(TextBox t,System.Windows.Input.Key key)
+        {
+            var e=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(t),Environment.TickCount,key);
+            e.RoutedEvent=System.Windows.Input.Keyboard.KeyDownEvent;t.RaiseEvent(e);
+        }
+        void VerifyInlineTitle(ZoneWindow window, Zone z)
+        {
+            var old=z.Title;
+            var initialRect=new Rect(z.Left,z.Top,z.Width,z.Height);
+            DoubleTitle(window,z);
+            var editor=Descendants<TextBox>(window).Single(t=>t.IsVisible);
+            if(editor.SelectedText!=old||z.Collapsed)throw new Exception("Double click did not select the original title");
+            editor.SelectedText="项目资料";
+            window.Render();window.UpdateLayout();
+            if(editor.Text!="项目资料"||!editor.IsVisible||z.Title!=old)throw new Exception("Draft lost during refresh");
+            Capture("rename",window);
+            EditorKey(editor,System.Windows.Input.Key.Escape);
+            if(editor.IsVisible||z.Title!=old)throw new Exception("Escape");
+            DoubleTitle(window,z);editor.Text="    ";EditorKey(editor,System.Windows.Input.Key.Enter);
+            if(editor.IsVisible||z.Title!=old)throw new Exception("Empty title");
+            DoubleTitle(window,z);editor.Text="   资料与笔记  ";EditorKey(editor,System.Windows.Input.Key.Enter);
+            if(editor.IsVisible||z.Title!="资料与笔记"||!window.Title.EndsWith(z.Title))throw new Exception("Enter");
+            Flush();string warning;
+            if(store.Load(out warning).Zones[0].Title!=z.Title)throw new Exception("Title was not saved");
+            DoubleTitle(window,z);editor.Text=old;window.FinishTitleEdit(true);
+            if(z.Title!=old ||new Rect(z.Left,z.Top,z.Width,z.Height)!=initialRect)throw new Exception("Rename changed geometry");
+            Console.WriteLine("OK header double-click, draft, refresh, Chinese title, cancellation, commit and storage");
         }
         static void VerifyGrips(ZoneWindow w,Zone z)
         {

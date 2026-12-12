@@ -11,7 +11,7 @@ using System.Windows.Threading;
 
 namespace Freeworker
 {
-    internal sealed class ZoneWindow:Window
+    internal sealed partial class ZoneWindow:Window
     {
         const int PageSize=96;
         readonly Host host;
@@ -40,8 +40,7 @@ namespace Freeworker
             ShowInTaskbar=false;ShowActivated=false;WindowStartupLocation=WindowStartupLocation.Manual;
             SourceInitialized+=delegate{Shell.Attach(this);};
             header=Ui.Box(null,"Transparent",ZoneGlass.Radius-1);
-            header.Height=46; header.MouseLeftButtonDown+=DragHeader;
-            DockPanel.SetDock(header,Dock.Top);dock.Children.Add(header);
+            InstallTitleBar();
             pageText=Ui.Text("",11,"White").Margin(4,0,4);
             pager=Ui.Box(Ui.Row(Ui.Mini("\uE76B","上一页",()=>Turn(-1),true),pageText,Ui.Mini("\uE76C","下一页",()=>Turn(1),true)).Center(),"Transparent");
             DockPanel.SetDock(pager,Dock.Bottom);dock.Children.Add(pager);
@@ -64,10 +63,11 @@ namespace Freeworker
             PreviewMouseWheel+=ChangeIconSize;
             DragOver+=Over;DragLeave+=delegate{Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
             MouseRightButtonUp+=delegate(object s, MouseButtonEventArgs e){
-                if(!e.Handled){host.ZoneMenu(zone,panel,true);e.Handled=true;}
+                if(!editingTitle&&!e.Handled){host.ZoneMenu(zone,panel,true);e.Handled=true;}
             };
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
-                if(e.Key==Key.F2){host.Rename(zone);e.Handled=true;}
+                if(editingTitle)return;
+                if(e.Key==Key.F2){BeginTitleEdit();e.Handled=true;}
                 if(e.Key==Key.F5){host.Refresh();e.Handled=true;}
                 if(e.Key==Key.PageDown && pages>1){Turn(1);e.Handled=true;}
                 if(e.Key==Key.PageUp && pages>1){Turn(-1);e.Handled=true;}
@@ -78,16 +78,6 @@ namespace Freeworker
         {
             if(Changing)return;
             Left=zone.Left;Top=zone.Top;Width=zone.Width;Height=zone.Collapsed ? 48 : zone.Height;
-        }
-        void DragHeader(object sender, MouseButtonEventArgs e)
-        {
-            if(!Ui.HeaderHit(e.OriginalSource))return;
-            if(e.ClickCount==2){host.Fold(zone);e.Handled=true;return;}
-            if(host.Data.Locked || e.LeftButton!=MouseButtonState.Pressed)return;
-            Changing=true;
-            try { DragMove(); }
-            catch(InvalidOperationException){}
-            finally { Changing=false;SavePosition(); }
         }
         void SavePosition()
         {
@@ -131,7 +121,7 @@ namespace Freeworker
         }
         void ChangeIconSize(object sender,MouseWheelEventArgs e)
         {
-            if(Keyboard.Modifiers!=ModifierKeys.Control || zone.Collapsed)return;
+            if(editingTitle || Keyboard.Modifiers!=ModifierKeys.Control || zone.Collapsed)return;
             e.Handled=true;
             StepIconSize(e.Delta);
         }
@@ -189,8 +179,8 @@ namespace Freeworker
             if(Organizer.Mirror(zone))tools.Children.Add(Ui.Mini("\uE8B7","打开源文件夹",()=>host.Open(zone.Folder,false),true));
             else tools.Children.Add(Ui.Mini("\uE710","添加文件",()=>host.AddFiles(zone),true));
             more=Ui.Mini("\uE712","分区选项",()=>host.ZoneMenu(zone,more,false),true);tools.Children.Add(more);
-            var caption=Ui.Text(zone.Title,14,"White",true).Margin(0,0,4);
-            caption.ToolTip=zone.Title+"   ·   "+host.Kind(zone);
+            caption=Ui.Text(zone.Title,14,"White",true).Margin(0,0,4);
+            UpdateCaption();
             header.Child=Ui.LineUp(null,tools,caption).Margin(16,0,9);
             foreach(var grip in grips)
                 grip.Visibility=host.Data.Locked||(zone.Collapsed&&((Vector)grip.Tag).Y!=0)?Visibility.Collapsed:Visibility.Visible;

@@ -264,6 +264,14 @@ namespace Freeworker
             }
         }
         public void ToggleHidden(){Data.Hidden=!Data.Hidden;Update(true);}
+        public void TitleChanged()
+        {
+            Schedule();
+            if(!Quitting && hub.IsVisible && !hub.Settings && !hub.Appearance)
+                Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+                    if(!Quitting && hub.IsVisible && !hub.Settings && !hub.Appearance)hub.Render();
+                }));
+        }
         public void ToggleLock(){Data.Locked=!Data.Locked;Update(true);}
         public void ToggleAuto()
         {

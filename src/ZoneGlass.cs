@@ -14,7 +14,7 @@ namespace Freeworker
         readonly Border shade;
         readonly Grid contents;
         Layout settings;
-        bool drag;
+        bool drag,editing;
         int color=-1;
         public ZoneGlass(Grid foreground,double headerHeight)
         {
@@ -44,9 +44,14 @@ namespace Freeworker
             if(drag==value)return;
             drag=value;Transition(IsMouseOver||drag,true);
         }
+        public void Editing(bool value)
+        {
+            editing=value;Transition(IsMouseOver||drag,false);
+        }
         public void Transition(bool active,bool animate)
         {
             if(settings==null)return;
+            active=active||editing;
             double alpha=(active?settings.HoverOpacity:settings.Opacity)/100.0;
             double icons=active || !settings.FadeContents ? 1.0 : alpha;
             int duration=animate && SystemParameters.ClientAreaAnimation ? (active?125:255) : 0;
