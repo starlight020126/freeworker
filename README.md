@@ -1,29 +1,82 @@
-﻿# freeworker 1.3
+# freeworker
 
-中文 Windows 桌面分区工具。功能与用户数据说明见「使用说明.txt」。
+**给 Windows 桌面分区，文件留在原处。** 可以让新文件自动归类，也可以自己拖放，或把常用文件夹的内容放在桌面上。鼠标移开时分区淡出，移回来就能看清图标和名称。
 
-## 编译
+[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
 
-在 Windows 10 或 Windows 11 上使用 .NET Framework 4.8、Windows PowerShell 或 PowerShell 7。
-无需 NuGet 包。解压后在源码根目录运行以下 PowerShell 命令。
+![freeworker 管理窗口与桌面分区示例。文档、图片与影音、系统图标分开显示。](docs/images/desktop.png)
 
-    .\build.ps1
+## 第一次使用
 
-输出位于 build\freeworker.exe。可通过 -Output 指定其他目录。脚本使用系统内置的 C# 编译器，以 AnyCPU 构建 WPF 桌面应用，嵌入清单和图标。登录启动使用 --background 参数。
+1. 下载 `freeworker.exe`，保存到你准备长期保留的目录，双击运行。程序免安装，使用普通用户权限，需要 .NET Framework 4.8。
+2. 桌面项目会自动分组。拖标题移动，拖四条边或四个角调整尺寸。双击图标即可打开原文件。
+3. 双击标题改名，按回车保存，按 Esc 取消。分区名和磁盘上的文件夹名相互独立。
 
-## 验证
+> **刚打开，原来的桌面图标去哪了？** 默认开启「只显示分区」，有内容的分区显示时会暂时收起 Windows 原图标。按 **Ctrl + Alt + Q** 切回原桌面，再按一次返回分区。在「偏好设置」里关闭该选项，可以同时显示两者。程序不会为整理桌面而搬移或删除你的原文件。
 
-    .\build.ps1 -Test
+**关闭管理窗口后，程序仍在运行。** 双击托盘图标可回到管理界面。需要完全退出时，右键托盘图标，选择「退出 freeworker」。程序会尝试恢复运行前的图标显示状态。
 
-测试需要交互式 Windows 会话。数据和布局测试在构建目录内创建临时样本。Shell 测试只读取系统图标显示状态、图标和窗口样式，未调用系统图标开关。界面测试使用模拟图标开关，会短暂创建透明窗口和托盘图标，尝试注册应用快捷键，运行后退出。若同时运行发布版，测试中的快捷键可能不可用。
+## 三种整理方式可以混用
 
-UiTests 用样例目录替代实际桌面，验证归类、移除排除、离线恢复、文件夹更新、布局持久化、透明度滑杆、淡化和恢复，以及 WPF 鼠标命中区域。在构建目录输出界面预览。测试不控制用户鼠标，不会启动第三方壁纸程序或写入登录项。
+| 想做什么 | 操作 |
+| --- | --- |
+| 新文件自动归位 | 默认按快捷方式与程序、文档、图片与影音、文件夹、其他和系统归类。回收站和已启用的此电脑也会收录。 |
+| 为一个项目建立专属分区 | 点击「新建分区」，从资源管理器或其他分区拖入项目。手动固定的归属优先，自动扫描不会把它移回去。 |
+| 随时查看某个目录 | 选择「关联文件夹」，约每 3 秒更新第一层可见项目。关联区不接收文件写入，可以从中把项目固定到其他分区。 |
 
-## 结构
+从分区移除只会取消显示。想重新归类已移除的桌面项目，可以使用「偏好设置 → 恢复收录」。手动固定的文件如果在其他程序中移动或改名，需要重新固定。
 
-- Program.cs 和 Host.cs 负责单实例、启动、托盘、热键、窗口和后台刷新。
-- Model.cs 与 Organizer.cs 管理布局、文件引用、分类规则和屏幕边界。
-- ZoneWindow.cs、InlineTitle.cs、ResizeBounds.cs、PinDrop.cs、ZoneGlass.cs 处理分区、标题栏改名、边缘缩放、拖放和透明度切换。
-- Hub.cs、Ui.cs、Commands.cs 和 WallpaperSample.cs 提供设置窗口、交互与本地矢量壁纸示例。
-- Shell.cs 和 SystemItems.cs 负责 Windows 图标、系统虚拟项、定位及窗口层级。DesktopMode.cs 记录图标切换前的状态，恢复时尊重原先的隐藏设置。
-- tools\MakeIcon.cs 用于重新生成图标，正常编译直接使用 src\freeworker.ico。
+## 保留壁纸，也看得清图标
+
+在「壁纸与外观」分别设置移开和悬停时的透明度。默认值是 85% 和 0%。想让分区在闲置时完全隐去，将移开透明度设为 100%，再开启「图标和文字一起淡出」。移回原位置即可唤出分区。透明区域仍响应鼠标，操作下层桌面时可暂时隐藏分区。
+
+![独立调节两种透明度，并在右侧小分区中预览](docs/images/appearance.png)
+
+| 操作 | 效果 |
+| --- | --- |
+| 双击标题栏或按 F2 | 原地修改分区名称 |
+| 单击标题栏右侧箭头 | 折叠或展开 |
+| Ctrl + 滚轮 | 只调整当前分区的图标大小，共六档。右键可恢复「跟随全局」 |
+| 普通滚轮、Page Up / Page Down | 滚动浏览、超过 96 项时翻页 |
+| F5 | 刷新图标和目录 |
+| Ctrl + Alt + Q | 切换分区与原桌面。快捷键被占用时可用托盘菜单 |
+
+![直接编辑分区标题](docs/images/rename.png)
+
+## 更新、订阅和卸载
+
+- **订阅新版本**　登录 GitHub，在本仓库右上角选择 **Watch → Custom → Releases** 并保存。也可以订阅 [Releases Atom 源](https://github.com/starlight020126/freeworker/releases.atom)。[GitHub 通知设置说明](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
+- **手动更新**　可以先导出布局备份。通过托盘正常退出后，用新 EXE 替换旧文件，再启动。程序没有内置自动更新功能。
+- **移除程序**　登录启动默认关闭。如果开启过，先在「偏好设置」关闭，再退出并删除 EXE。只有确定不再需要布局和备份时，才删除 `%LOCALAPPDATA%\freeworker`。
+- **恢复原图标**　异常结束后如图标没有回来，可在 Windows 桌面空白处右键，勾选「查看 → 显示桌面图标」。再次启动 freeworker 时，如需一直看见原图标，请关闭「只显示分区」。
+
+布局和备份保存在 `%LOCALAPPDATA%\freeworker`，其中包含文件路径。请只导入可信的布局，反馈问题时先遮盖用户名、路径和个人文件名。
+
+## 下载校验与兼容性
+
+当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v1.3)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
+
+```powershell
+Get-FileHash .\freeworker.exe -Algorithm SHA256
+```
+
+已在 Windows 10 22H2 测试。Windows 11 和 Wallpaper Engine 的实际播放与交互尚未联测。混合缩放的多屏环境可能有清晰度差异。若按 Win + D 或重启资源管理器后看不到分区，可通过托盘隐藏再显示一次。
+
+## 从源码构建
+
+在 Windows 上解压源码，进入仓库根目录打开 PowerShell。使用 .NET Framework 自带的 C# 编译器，不需要下载 NuGet 依赖。
+
+```powershell
+.\build.ps1
+.\build.ps1 -Test
+```
+
+程序输出到 `build\freeworker.exe`。测试需要交互式 Windows 桌面，会短暂出现托盘图标。请先阅读[构建与测试说明](docs/BUILD.md)。
+
+- [从 1.0 到 1.3 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
+- [版本记录](CHANGELOG.md)列出各版本改动。早期提交按保存下来的五份源码快照整理，提交时间代表归档入库时间。
+- [MIT 许可证](LICENSE)允许使用、修改和分发，包括商用。请保留版权和许可声明。欢迎通过 Issues 和 Pull Requests 反馈或贡献。
+
+---
+
+**English** · A portable Windows desktop organizer with automatic grouping, manual pinning, live folder views and hover transparency. The current interface is in Simplified Chinese. [Download freeworker](https://github.com/starlight020126/freeworker/releases/latest) or build with Windows PowerShell and .NET Framework 4.8. Press **Ctrl + Alt + Q** to switch back to the original desktop. Exit from the system tray to restore the previous icon visibility.

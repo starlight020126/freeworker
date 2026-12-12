@@ -1,0 +1,29 @@
+﻿# freeworker 1.3
+
+中文 Windows 桌面分区工具。功能与用户数据说明见「使用说明.txt」。
+
+## 编译
+
+在 Windows 10 或 Windows 11 上使用 .NET Framework 4.8、Windows PowerShell 或 PowerShell 7。
+无需 NuGet 包。解压后在源码根目录运行以下 PowerShell 命令。
+
+    .\build.ps1
+
+输出位于 build\freeworker.exe。可通过 -Output 指定其他目录。脚本使用系统内置的 C# 编译器，以 AnyCPU 构建 WPF 桌面应用，嵌入清单和图标。登录启动使用 --background 参数。
+
+## 验证
+
+    .\build.ps1 -Test
+
+测试需要交互式 Windows 会话。数据和布局测试在构建目录内创建临时样本。Shell 测试只读取系统图标显示状态、图标和窗口样式，未调用系统图标开关。界面测试使用模拟图标开关，会短暂创建透明窗口和托盘图标，尝试注册应用快捷键，运行后退出。若同时运行发布版，测试中的快捷键可能不可用。
+
+UiTests 用样例目录替代实际桌面，验证归类、移除排除、离线恢复、文件夹更新、布局持久化、透明度滑杆、淡化和恢复，以及 WPF 鼠标命中区域。在构建目录输出界面预览。测试不控制用户鼠标，不会启动第三方壁纸程序或写入登录项。
+
+## 结构
+
+- Program.cs 和 Host.cs 负责单实例、启动、托盘、热键、窗口和后台刷新。
+- Model.cs 与 Organizer.cs 管理布局、文件引用、分类规则和屏幕边界。
+- ZoneWindow.cs、InlineTitle.cs、ResizeBounds.cs、PinDrop.cs、ZoneGlass.cs 处理分区、标题栏改名、边缘缩放、拖放和透明度切换。
+- Hub.cs、Ui.cs、Commands.cs 和 WallpaperSample.cs 提供设置窗口、交互与本地矢量壁纸示例。
+- Shell.cs 和 SystemItems.cs 负责 Windows 图标、系统虚拟项、定位及窗口层级。DesktopMode.cs 记录图标切换前的状态，恢复时尊重原先的隐藏设置。
+- tools\MakeIcon.cs 用于重新生成图标，正常编译直接使用 src\freeworker.ico。
