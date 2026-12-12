@@ -286,6 +286,15 @@ namespace Freeworker
         public void Opacity(int value){Data.Opacity=value;ApplyGlass();}
         public void ApplyGlass(){foreach(var w in windows.Values)w.Tint();Schedule();}
         public void IconSize(int value){Data.IconSize=value;Update(true);}
+        public void SetZoneSize(Zone z,int value)
+        {
+            if(value!=0&&(value<24||value>64||value%8!=0))return;
+            if(z.IconSizeOverride==value)return;
+            z.IconSizeOverride=value;
+            ZoneWindow window;
+            if(windows.TryGetValue(z,out window))window.Render();
+            Schedule();
+        }
         public void ResetExcluded()
         {
             if(Data.Excluded.Count==0){Info("没有被排除的项目。");return;}

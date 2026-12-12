@@ -17,6 +17,12 @@ namespace Freeworker
         public List<string> Paths = new List<string>();
         public string Folder = "";
         public int CategoryId = -1;
+        public int IconSizeOverride;
+
+        internal int EffectiveIconSize(Layout settings)
+        {
+            return IconSizeOverride==0?settings.IconSize:IconSizeOverride;
+        }
 
         public int Add(IEnumerable<string> paths)
         {
@@ -92,6 +98,7 @@ namespace Freeworker
             Title = String.IsNullOrWhiteSpace(Title) ? "新分区" :
                 Title.Trim().Replace('\r', ' ').Replace('\n', ' ');
             if (Color < 0 || Color > 5) Color = 0;
+            if (IconSizeOverride < 24 || IconSizeOverride > 64 || IconSizeOverride % 8 != 0) IconSizeOverride = 0;
             Left = Bounded(Left, -100000, 100000, 36);
             Top = Bounded(Top, -100000, 100000, 36);
             Width = Bounded(Width, 180, 32768, 380);

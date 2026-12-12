@@ -20,7 +20,9 @@ namespace Freeworker
         readonly Grid root=new Grid();
         internal readonly ZoneGlass Glass;
         readonly DockPanel dock=new DockPanel();
-        readonly Thumb grip;
+        readonly List<Thumb> grips=new List<Thumb>();
+        internal Func<System.Drawing.Point> Pointer=()=>System.Windows.Forms.Cursor.Position;
+        int wheelRemainder;
         readonly WrapPanel tiles=new WrapPanel();
         readonly ScrollViewer viewer;
         readonly Border pager;
@@ -50,14 +52,16 @@ namespace Freeworker
             panel=Ui.Box(dock,"Transparent",ZoneGlass.Radius);
             panel.BorderBrush=Brushes.Transparent; panel.BorderThickness=new Thickness(1);
             root.Children.Add(panel);
-            grip=Ui.ResizeGrip();grip.DragDelta+=ResizeZone;
-            grip.DragStarted+=delegate{Changing=true;};
-            grip.DragCompleted+=delegate{Changing=false; SavePosition();};root.Children.Add(grip);
+            for(int x=-1;x<=1;x++)
+                for(int y=-1;y<=1;y++)
+                    if(x!=0 || y!=0)AddGrip(x,y);
             highlight=Ui.Box(Ui.Text("松开鼠标，添加到分区",15,"White",true).Center(),"#D84648BD",ZoneGlass.Radius);
             highlight.IsHitTestVisible=false;highlight.Visibility=Visibility.Collapsed;
+            Panel.SetZIndex(highlight,3);
             root.Children.Add(highlight);
             Glass=new ZoneGlass(root,46);Content=Glass;
             AllowDrop=true;
+            PreviewMouseWheel+=ChangeIconSize;
             DragOver+=Over;DragLeave+=delegate{Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
             MouseRightButtonUp+=delegate(object s, MouseButtonEventArgs e){
                 if(!e.Handled){host.ZoneMenu(zone,panel,true);e.Handled=true;}
@@ -91,13 +95,56 @@ namespace Freeworker
             if(!zone.Collapsed) zone.Height=Height;
             Organizer.Clamp(zone,Host.Screens()); ApplyPosition();host.Schedule();
         }
-        void ResizeZone(object sender,DragDeltaEventArgs e)
+        void AddGrip(int x,int y)
         {
-            if(host.Data.Locked || zone.Collapsed)return;
-            var monitor=Host.Screens().FirstOrDefault(a=>a.Contains(Left+5,Top+5));
-            if(monitor.Width==0)monitor=SystemParameters.WorkArea;
-            Width=Math.Max(244,Math.Min(monitor.Right-Left,Width+e.HorizontalChange));
-            Height=Math.Max(160,Math.Min(monitor.Bottom-Top,Height+e.VerticalChange));
+            var grip=Ui.ResizeGrip(x,y);
+            grip.Tag=new Vector(x,y);
+            var origin=new System.Drawing.Point();
+            var start=new Rect(); var area=new Rect();var scale=Matrix.Identity;
+            bool active=false;
+            grip.DragStarted+=delegate{
+                if(host.Data.Locked || (zone.Collapsed&&y!=0))return;
+                Changing=active=true;
+                origin=Pointer();start=new Rect(Left,Top,Width,Height);
+                area=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+Height/2));
+                if(area.Width==0)area=SystemParameters.WorkArea;
+                scale=PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
+            };
+            grip.DragDelta+=delegate{
+                if(!active || host.Data.Locked)return;
+                // Keep the opposite edge still even when the window origin moves during the drag.
+                var p=Pointer();
+                var offset=scale.Transform(new Vector(p.X-origin.X,p.Y-origin.Y));
+                var r=ResizeBounds.Compute(start,area,x,y,offset.X,offset.Y);
+                if(x<0)Left=r.Left;
+                if(y<0)Top=r.Top;
+                if(x!=0)Width=r.Width;
+                if(y!=0)Height=r.Height;
+            };
+            grip.DragCompleted+=delegate(object sender,DragCompletedEventArgs e){
+                if(!active)return;
+                Changing=active=false;
+                if(e.Canceled){ApplyPosition();return;}
+                SavePosition();
+            };
+            grips.Add(grip);root.Children.Add(grip);
+        }
+        void ChangeIconSize(object sender,MouseWheelEventArgs e)
+        {
+            if(Keyboard.Modifiers!=ModifierKeys.Control || zone.Collapsed)return;
+            e.Handled=true;
+            StepIconSize(e.Delta);
+        }
+        internal void StepIconSize(int delta)
+        {
+            if(Math.Sign(wheelRemainder)!=Math.Sign(delta))wheelRemainder=0;
+            wheelRemainder+=delta;
+            int steps=wheelRemainder/120;
+            if(steps==0)return;
+            wheelRemainder%=120;
+            int current=zone.EffectiveIconSize(host.Data);
+            int next=Math.Min(64,Math.Max(24,current+8*steps));
+            if(current!=next)host.SetZoneSize(zone,next);
         }
         void Turn(int step)
         {
@@ -145,7 +192,8 @@ namespace Freeworker
             var caption=Ui.Text(zone.Title,14,"White",true).Margin(0,0,4);
             caption.ToolTip=zone.Title+"   ·   "+host.Kind(zone);
             header.Child=Ui.LineUp(null,tools,caption).Margin(16,0,9);
-            grip.Visibility=host.Data.Locked||zone.Collapsed?Visibility.Collapsed:Visibility.Visible;
+            foreach(var grip in grips)
+                grip.Visibility=host.Data.Locked||(zone.Collapsed&&((Vector)grip.Tag).Y!=0)?Visibility.Collapsed:Visibility.Visible;
             viewer.Visibility=zone.Collapsed?Visibility.Collapsed:Visibility.Visible;
             pages=Math.Max(1,(items.Count+PageSize-1)/PageSize); Page=Math.Min(Page,pages-1);
             pager.Visibility=pages>1&&!zone.Collapsed?Visibility.Visible:Visibility.Collapsed;
@@ -166,7 +214,7 @@ namespace Freeworker
         }
         FrameworkElement Tile(string path)
         {
-            int size=host.Data.IconSize;
+            int size=zone.EffectiveIconSize(host.Data);
             int width=size+48;
             var img=new Image {Width=size,Height=size,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center};
             RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.HighQuality);

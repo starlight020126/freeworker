@@ -1,4 +1,4 @@
-﻿# freeworker 1.1
+﻿# freeworker 1.2
 
 中文 Windows 桌面分区工具。功能与用户数据说明见「使用说明.txt」。
 
@@ -23,7 +23,7 @@ UiTests 用样例目录替代实际桌面，验证归类、移除排除、离线
 
 - Program.cs 和 Host.cs 负责单实例、启动、托盘、热键、窗口和后台刷新。
 - Model.cs 与 Organizer.cs 管理布局、文件引用、分类规则和屏幕边界。
-- ZoneWindow.cs、PinDrop.cs、ZoneGlass.cs 处理分区、拖放和透明度切换。
+- ZoneWindow.cs、ResizeBounds.cs、PinDrop.cs、ZoneGlass.cs 处理分区、边缘缩放、拖放和透明度切换。
 - Hub.cs、Ui.cs、Commands.cs 和 WallpaperSample.cs 提供设置窗口、交互与本地矢量壁纸示例。
 - Shell.cs 和 SystemItems.cs 负责 Windows 图标、系统虚拟项、定位及窗口层级。DesktopMode.cs 记录图标切换前的状态，恢复时尊重原先的隐藏设置。
 - tools\MakeIcon.cs 用于重新生成图标，正常编译直接使用 src\freeworker.ico。

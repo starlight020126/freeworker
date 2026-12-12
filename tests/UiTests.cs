@@ -2,6 +2,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -109,9 +110,27 @@ namespace Freeworker
                 hub.Appearance=false;Console.WriteLine("OK wallpaper controls, opacity endpoints, hover, fade, hit testing");
                 hub.Settings=true;hub.Render();await Task.Delay(100);Capture("settings",hub);
                 hub.Settings=false;hub.Render();
+                VerifyGrips(zw,d);
+                int baseSize=Data.IconSize;
+                zw.StepIconSize(60);if(d.IconSizeOverride!=0)throw new Exception("precision wheel");
+                zw.StepIconSize(60);
+                if(d.IconSizeOverride!=48||pin.EffectiveIconSize(Data)!=baseSize)throw new Exception("local zoom");
+                zw.StepIconSize(960);if(d.IconSizeOverride!=64)throw new Exception("max zoom");
+                zw.StepIconSize(-960);if(d.IconSizeOverride!=24)throw new Exception("min zoom");
+                var sizes=SizeMenu(d);
+                if(!((MenuItem)sizes.Items[2]).IsChecked)throw new Exception("size menu state");
+                ((MenuItem)sizes.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                if(d.IconSizeOverride!=0 || d.EffectiveIconSize(Data)!=baseSize)throw new Exception("inherit");
+                var portal=Data.Zones[3];
+                SetZoneSize(portal,56);
+                if(portal.EffectiveIconSize(Data)!=56 || Data.IconSize!=baseSize)throw new Exception("folder size");
                 ToggleLock(); Opacity(92);IconSize(48); Fold(d);
+                if(Descendants<Thumb>(zw).Any(g=>g.Tag is Vector && g.IsVisible))throw new Exception("locked grips");
                 if(zw.Height!=48 || !Data.Locked || !d.Collapsed) throw new Exception("Collapse");
-                Fold(d);ToggleLock();IconSize(40);
+                ToggleLock();zw.UpdateLayout();
+                if(Descendants<Thumb>(zw).Count(g=>g.Tag is Vector && g.IsVisible)!=2)throw new Exception("collapsed resize");
+                Fold(d);IconSize(40);
+                Console.WriteLine("OK unlocked, locked, folded, wheel, right-click size and per-folder override");
                 var last=d.Paths.Last();Pin(d,new[]{last},d.Paths[0]);
                 if(d.Paths[0]!=last)throw new Exception("reorder");
                 var path=d.Paths[0];
@@ -130,6 +149,7 @@ namespace Freeworker
                 ToggleAuto();await Await(()=>d.Paths.Count==4,"auto enabled");
                 ToggleHidden();Flush();string warning;var saved=store.Load(out warning);
                 if(!saved.Hidden||saved.Opacity!=92||saved.Excluded.Count!=1||warning!=null)throw new Exception("Saved configuration");
+                if(saved.Zones[3].IconSizeOverride!=56 || saved.Zones[0].IconSizeOverride!=0)throw new Exception("independent icon sizes were lost");
                 if(File.ReadAllText(path)!="test")throw new Exception("Source changed");
                 Data=new Layout{Hidden=true};initial=true;
                 MergeDesktop(ScanDesktop());
@@ -139,6 +159,41 @@ namespace Freeworker
             }
             catch(Exception ex){Console.WriteLine(ex);}
             finally{Quit();}
+        }
+        static void VerifyGrips(ZoneWindow w,Zone z)
+        {
+            var prior=new Rect(z.Left,z.Top,z.Width,z.Height);
+            var actual=w.Pointer;
+            var cursor=new System.Drawing.Point(200,200);
+            w.Pointer=()=>cursor;
+            var screen=Screens()[0];
+            var anchor=new Rect(screen.Left+88,screen.Top+85,365,245);
+            var controls=Descendants<Thumb>(w).Where(g=>g.Tag is Vector).ToList();
+            if(controls.Count!=8)throw new Exception("eight handles");
+            foreach(var g in controls)
+            {
+                z.Top=anchor.Top;z.Left=anchor.Left;z.Width=anchor.Width;z.Height=anchor.Height;
+                w.ApplyPosition();w.UpdateLayout();
+                var direction=(Vector)g.Tag;
+                var pt=g.TranslatePoint(new Point(g.ActualWidth/2,g.ActualHeight/2),w.Glass);
+                DependencyObject hit=(DependencyObject)w.Glass.InputHitTest(pt);
+                while(hit!=null&&hit!=g)hit=VisualTreeHelper.GetParent(hit);
+                if(hit!=g)throw new Exception("Hit area "+direction);
+                cursor=new System.Drawing.Point(200,200);
+                g.RaiseEvent(new DragStartedEventArgs(0,0){RoutedEvent=Thumb.DragStartedEvent});
+                cursor=new System.Drawing.Point(225,235);
+                g.RaiseEvent(new DragDeltaEventArgs(25,35){RoutedEvent=Thumb.DragDeltaEvent});
+                g.RaiseEvent(new DragCompletedEventArgs(25,35,false){RoutedEvent=Thumb.DragCompletedEvent});
+                var transform=PresentationSource.FromVisual(w).CompositionTarget.TransformFromDevice;
+                var v=transform.Transform(new Vector(25,35));
+                var expected=ResizeBounds.Compute(anchor,screen,(int)direction.X,(int)direction.Y,v.X,v.Y);
+                if(Math.Abs(z.Width-expected.Width)>1 || Math.Abs(z.Height-expected.Height)>1 ||
+                   Math.Abs(z.Top-expected.Top)>1 || Math.Abs(z.Left-expected.Left)>1)
+                    throw new Exception("Unexpected dragged bounds "+direction+" got "+new Rect(z.Left,z.Top,z.Width,z.Height)+" expected "+expected);
+            }
+            z.Left=prior.Left;z.Top=prior.Top;z.Width=prior.Width;z.Height=prior.Height;
+            w.Pointer=actual;w.ApplyPosition();w.UpdateLayout();
+            Console.WriteLine("OK WPF hit test + drag for all four sides and four corners");
         }
         static IEnumerable<T> Descendants<T>(DependencyObject obj) where T:DependencyObject
         {

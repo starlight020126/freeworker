@@ -105,13 +105,26 @@ namespace Freeworker
             b.Width=30; b.ToolTip=tip;
             System.Windows.Automation.AutomationProperties.SetName(b,tip);return b;
         }
-        public static Thumb ResizeGrip()
+        static ControlTemplate edgeTemplate;
+        public static Thumb ResizeGrip(int x,int y)
         {
             if(thumbTemplate==null) thumbTemplate=(ControlTemplate)XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Thumb'><Grid Background='Transparent'>
 <Path Data='M 4,13 L 13,4 M 9,13 L 13,9' Stroke='#94FFFFFF' StrokeThickness='1.5'/></Grid></ControlTemplate>");
-            return new Thumb{Template=thumbTemplate,Cursor=Cursors.SizeNWSE,Width=20,Height=20,
-                HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom };
+            if(edgeTemplate==null)edgeTemplate=(ControlTemplate)XamlReader.Parse(@"
+<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Thumb'><Border Background='Transparent'/></ControlTemplate>");
+            bool corner=x!=0 && y!=0;
+            double span=corner?16:7;
+            var grip=new Thumb{
+                Template=x==1&&y==1?thumbTemplate:edgeTemplate,
+                Cursor=x==0?Cursors.SizeNS:y==0?Cursors.SizeWE:x==y?Cursors.SizeNWSE:Cursors.SizeNESW,
+                HorizontalAlignment=x==0?HorizontalAlignment.Stretch:x<0?HorizontalAlignment.Left:HorizontalAlignment.Right,
+                VerticalAlignment=y==0?VerticalAlignment.Stretch:y<0?VerticalAlignment.Top:VerticalAlignment.Bottom,
+                Width=x==0?Double.NaN:span, Height=y==0?Double.NaN:span,
+                Focusable=false,IsTabStop=false};
+            Panel.SetZIndex(grip,corner?2:1);
+            System.Windows.Automation.AutomationProperties.SetName(grip,"调整分区"+(corner?"大小":x==0?"高度":"宽度"));
+            return grip;
         }
         static ControlTemplate sliderTemplate;
         public static void StyleSlider(Slider slider)

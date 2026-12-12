@@ -20,7 +20,8 @@ namespace Freeworker
                 "「只显示分区」会暂时收起 Windows 图标。隐藏分区或退出时恢复原来的显示状态。\n\n"+
                 "新建分区后可从资源管理器拖入项目，也可以在分区间拖动。移除仅取消显示，不会删除原文件。\n\n"+
                 "关联文件夹会显示该目录的第一层内容，每隔约 3 秒更新。要更改文件，请打开源文件夹。\n\n"+
-                "拖标题移动，拖右下角缩放。双击标题折叠，双击图标打开，右键查看更多操作。\n\n"+
+                "拖标题移动，双击标题折叠。拖左右边改宽度，拖上下边改高度，拖四角同时缩放。\n\n"+
+                "在分区内按住 Ctrl 滚动滚轮，或右键选择「图标大小」。选「跟随全局」可恢复默认大小。\n\n"+
                 (Hotkey?"Ctrl + Alt + Q 切换显示。":"快捷键 Ctrl + Alt + Q 被占用，请使用托盘菜单。")+
                 "关闭管理窗口后，双击托盘图标或重新运行程序即可打开。");
         }
@@ -57,10 +58,28 @@ namespace Freeworker
             if(!Ask("移除分区「"+z.Title+"」？\n\n"+detail))return;
             Organizer.Unpin(Data,z,z.Paths.ToArray()); Data.Zones.Remove(z);Update(true);
         }
+        internal MenuItem SizeMenu(Zone z)
+        {
+            var sizes=Ui.Item("图标大小",null);
+            sizes.InputGestureText="Ctrl + 滚轮";
+            var inherit=Ui.Item("跟随全局（"+Data.IconSize+"）",()=>SetZoneSize(z,0));
+            inherit.IsCheckable=true;inherit.IsChecked=z.IconSizeOverride==0;
+            sizes.Items.Add(inherit);sizes.Items.Add(new Separator());
+            string[] labels={"特小","小","中","大","特大","超大"};
+            for(int i=0;i<labels.Length;i++)
+            {
+                int size=24+i*8;
+                var option=Ui.Item(labels[i]+"  ·  "+size,()=>SetZoneSize(z,size));
+                option.IsCheckable=true;option.IsChecked=z.IconSizeOverride==size;
+                sizes.Items.Add(option);
+            }
+            return sizes;
+        }
         public void ZoneMenu(Zone z,FrameworkElement at,bool mouse)
         {
             var menu=Ui.Menu(at,mouse);
             menu.Items.Add(Ui.Item("编辑名称和颜色…",()=>Rename(z)));
+            menu.Items.Add(SizeMenu(z));
             menu.Items.Add(Ui.Item(z.Collapsed?"展开分区":"折叠分区",()=>Fold(z)));
             menu.Items.Add(new Separator());
             if(Organizer.Mirror(z))
@@ -96,6 +115,7 @@ namespace Freeworker
         {
             var menu=Ui.Menu(at,mouse);
             menu.Items.Add(Ui.Item("打开",()=>Open(path,false)));
+            menu.Items.Add(SizeMenu(z));
             if(!SystemItems.Is(path)){
                 menu.Items.Add(Ui.Item("在资源管理器中定位",()=>Open(path,true)));
                 menu.Items.Add(Ui.Item("复制完整路径",delegate{try{Clipboard.SetText(path);}catch(Exception ex){Info(ex.Message);}}));
