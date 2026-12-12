@@ -72,7 +72,7 @@ namespace Freeworker
                 var status=Ui.Row(Ui.Text(app.Hotkey?"Ctrl + Alt + Q":"托盘双击",12,Ui.Muted).Margin(9,0,0,0),Ui.Text(app.Hotkey?"切换显示":"打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.0   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.0.1   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
             shell.Children.Add(Settings?Preferences():Appearance?StylePage():Dashboard());
@@ -90,7 +90,7 @@ namespace Freeworker
             DockPanel.SetDock(banner,Dock.Top);dock.Children.Add(banner);
             var actions=Ui.Row(Ui.Btn("关联文件夹",()=>app.Create(true),"White",Ui.Accent,"#E7E7FC",36,15).Margin(0,0,9),
                 Ui.MainBtn("＋  新建分区",()=>app.Create(false)));
-            var title=Ui.LineUp(Ui.Row(Ui.Text("我的分区",17,Ui.Ink,true),Ui.Text(app.Data.Zones.Count.ToString(),14,Ui.Muted).Margin(8),
+            var title=Ui.LineUp(Ui.Row(Ui.Text("我的分区",17,Ui.Ink,true),
                 Ui.Mini("\uE72C","刷新  F5",app.Refresh).Margin(4)),actions).Margin(1,17,0,12);
             DockPanel.SetDock(title,Dock.Top);dock.Children.Add(title);
             var list=new StackPanel();
@@ -106,8 +106,7 @@ namespace Freeworker
             bool folder=Organizer.Mirror(z);
             string code=folder?"\uE8B7":z.CategoryId==-1?"\uECA5":new[]{"\uECAA","\uE8A5","\uEB9F","\uE8B7","\uE8A9"}[z.CategoryId];
             var badge=Ui.Box(Ui.Glyph(code,19,"White"),Ui.Colors[z.Color],10);badge.Width=37;badge.Height=37;
-            string count=app.Items(z).Count+" 项";
-            string sub=app.Kind(z)+"   ·   "+count;
+            string sub=app.Kind(z);
             if(folder)sub+="   ·   "+DesktopScan.Label(z.Folder);
             var titles=Ui.Col(Ui.Text(z.Title,14,Ui.Ink,true),Ui.Text(sub,12,Ui.Muted).Margin(0,3)).Margin(12,0,12);
             titles.ToolTip=folder?z.Folder:"双击重命名";
@@ -163,13 +162,12 @@ namespace Freeworker
         {
             var scene=new Grid{Height=150,Margin=new Thickness(0,0,0,12)};
             scene.Children.Add(WallpaperSample.Create());
-            var text=Ui.Col(Ui.Text("让壁纸透出来",19,"White",true),
-                Ui.Text("把鼠标移入右侧分区，再移开。",13,"White").Margin(0,8),
-                Ui.Text("静态和动态壁纸都可直接透过背景显示。",12,"#E3E8FF").Margin(0,4)).Margin(21);
+            var text=Ui.Col(Ui.Text("分区透明度预览",19,"White",true),
+                Ui.Text("将鼠标移入右侧分区，查看悬停效果。",13,"White").Margin(0,8),
+                Ui.Text("移开后，分区恢复原来的透明度。",13,"#E3E8FF").Margin(0,4)).Margin(21);
             text.HorizontalAlignment=HorizontalAlignment.Left;scene.Children.Add(text);
             var demo=new Grid();
-            var line=Ui.Box(null,Ui.Light[0],3);line.Width=4;line.Height=14;
-            var header=Ui.LineUp(Ui.Row(line,Ui.Text("常用项目",13,"White",true).Margin(8)),Ui.Glyph("\uE712",15,"White"));
+            var header=Ui.LineUp(Ui.Text("常用项目",13,"White",true),Ui.Glyph("\uE712",15,"White"));
             header.Height=34; header.VerticalAlignment=VerticalAlignment.Top;
             demo.Children.Add(header.Margin(13,0,14));
             var icons=Ui.Row();
@@ -191,7 +189,7 @@ namespace Freeworker
             }
             var list=new StackPanel();
             list.Children.Add(scene);
-            list.Children.Add(SliderRow("鼠标移开时的透明度","调到 100% 时，背景完全透出壁纸。",false,sample));
+            list.Children.Add(SliderRow("鼠标移开时的透明度","调到 100% 时，分区背景完全透明。",false,sample));
             list.Children.Add(SliderRow("鼠标悬停时的透明度","调到 0% 时，分区恢复原色。",true,sample));
             list.Children.Add(Setting("图标和文字一起淡出","移开时跟随背景淡出，悬停时恢复清晰。",
                 Switch(app.Data.FadeContents,delegate{app.Data.FadeContents=!app.Data.FadeContents;app.ApplyGlass();Render();},"图标和文字一起淡出")));

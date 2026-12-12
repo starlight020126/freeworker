@@ -44,9 +44,9 @@ namespace Freeworker
             pager=Ui.Box(Ui.Row(Ui.Mini("\uE76B","上一页",()=>Turn(-1),true),pageText,Ui.Mini("\uE76C","下一页",()=>Turn(1),true)).Center(),"Transparent");
             DockPanel.SetDock(pager,Dock.Bottom);dock.Children.Add(pager);
             viewer=new ScrollViewer { HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility=ScrollBarVisibility.Auto, Margin=new Thickness(6,5,6,10),
+                VerticalScrollBarVisibility=ScrollBarVisibility.Hidden, Background=Brushes.Transparent, Margin=new Thickness(6,5,6,10),
                 PanningMode=PanningMode.VerticalOnly, CanContentScroll=false };
-            Ui.SlimScroll(viewer);viewer.Content=tiles;dock.Children.Add(viewer);
+            viewer.Content=tiles;dock.Children.Add(viewer);
             panel=Ui.Box(dock,"Transparent",14);
             panel.BorderBrush=Brushes.Transparent; panel.BorderThickness=new Thickness(1);
             root.Children.Add(panel);
@@ -136,16 +136,15 @@ namespace Freeworker
             header.Cursor=host.Data.Locked?Cursors.Arrow:Cursors.SizeAll;
             header.Background=Brushes.Transparent;
             var items=host.Items(zone);
-            var tag=Ui.Box(null,Ui.Light[zone.Color],3);tag.Width=5; tag.Height=17;
             var tools=Ui.Row();
+            if(host.Kind(zone)=="目录离线")tools.Children.Add(Ui.Text("离线",12,"#DDE6FA").Margin(0,0,5));
             tools.Children.Add(Ui.Mini(zone.Collapsed?"\uE70D":"\uE70E",zone.Collapsed?"展开":"折叠",()=>host.Fold(zone),true));
             if(Organizer.Mirror(zone))tools.Children.Add(Ui.Mini("\uE8B7","打开源文件夹",()=>host.Open(zone.Folder,false),true));
             else tools.Children.Add(Ui.Mini("\uE710","添加文件",()=>host.AddFiles(zone),true));
             more=Ui.Mini("\uE712","分区选项",()=>host.ZoneMenu(zone,more,false),true);tools.Children.Add(more);
-            var caption=Ui.Text(zone.Title,14,"White",true).Margin(10,0,4);
+            var caption=Ui.Text(zone.Title,14,"White",true).Margin(0,0,4);
             caption.ToolTip=zone.Title+"   ·   "+host.Kind(zone);
-            var count=Ui.Text(host.Kind(zone)=="目录离线"?"离线":items.Count.ToString(),12,"#DDE6FA").Margin(0,0,5);
-            header.Child=Ui.LineUp(tag,Ui.Row(count,tools),caption).Margin(15,0,9);
+            header.Child=Ui.LineUp(null,tools,caption).Margin(16,0,9);
             grip.Visibility=host.Data.Locked||zone.Collapsed?Visibility.Collapsed:Visibility.Visible;
             viewer.Visibility=zone.Collapsed?Visibility.Collapsed:Visibility.Visible;
             pages=Math.Max(1,(items.Count+PageSize-1)/PageSize); Page=Math.Min(Page,pages-1);

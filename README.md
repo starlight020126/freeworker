@@ -1,4 +1,4 @@
-# freeworker 1.0
+# freeworker 1.0.1
 
 中文 Windows 桌面分区工具。功能与用户数据说明见「使用说明.txt」。
 

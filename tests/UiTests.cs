@@ -69,7 +69,21 @@ namespace Freeworker
                 if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=5||!Hotkey && hwnd==IntPtr.Zero)throw new Exception("Initial windows");
                 Capture("dashboard",hub);Capture("zone",zw);
                 CapturePreview();
+                if(Descendants<TextBlock>(zw).Any(t=>t.Text=="4") ||
+                   Descendants<TextBlock>(hub).Any(t=>t.Text.EndsWith(" 项")) ||
+                   Descendants<Border>(zw).Any(b=>b.Width==5 && b.Height==17))
+                    throw new Exception("Unexpected zone labels");
+                zw.Width=245;zw.Height=160;zw.UpdateLayout();
+                var list=Descendants<ScrollViewer>(zw).First();
+                if(list.VerticalScrollBarVisibility!=ScrollBarVisibility.Hidden || list.ScrollableHeight<=0)
+                    throw new Exception("Hidden scrolling");
+                list.ScrollToBottom();zw.UpdateLayout();await Task.Delay(100);
+                if(list.VerticalOffset<=0)throw new Exception("Cannot scroll");
+                list.ScrollToTop();zw.ApplyPosition();zw.UpdateLayout();
+                Console.WriteLine("OK minimal headers and hidden scrollbar with overflow");
                 hub.Appearance=true;hub.Render();await Task.Delay(180);Capture("appearance",hub);
+                if(!Descendants<TextBlock>(hub).Any(t=>t.Text=="分区透明度预览")||
+                    Descendants<Border>(hub).Any(b=>b.Width==4 && b.Height==14))throw new Exception("Appearance sample");
                 var sliders=Descendants<Slider>(hub).ToArray();
                 if(sliders.Length!=2 || sliders[0].Value!=85 || sliders[1].Value!=0)throw new Exception("wallpaper defaults");
                 sliders[0].Value=100;sliders[1].Value=24;
