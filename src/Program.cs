@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -6,15 +6,16 @@ using System.Windows;
 [assembly:AssemblyTitle("freeworker")]
 [assembly:AssemblyDescription("桌面分区与文件夹整理")]
 [assembly:AssemblyProduct("freeworker")]
-[assembly:AssemblyVersion("1.3.0.0")]
-[assembly:AssemblyFileVersion("1.3.0.0")]
+[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyFileVersion("1.5.0.0")]
 namespace Freeworker
 {
     internal static class Program
     {
         [STAThread]
-        static int Main()
+        static int Main(string[] args)
         {
+            if(args.Length==3 && args[0]=="--recover-layer")return DesktopLayer.Watch(args);
             string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"freeworker");
             try
             {
@@ -27,7 +28,7 @@ namespace Freeworker
                     try{return app.Run();}
                     finally
                     {
-                        if(app.HidingIcons && !app.Quitting)app.RestoreIcons(true);
+                        if(app.HidingIcons)app.RestoreIcons(true);
                         mutex.ReleaseMutex();
                     }
                 }

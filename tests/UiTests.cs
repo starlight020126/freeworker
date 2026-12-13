@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -42,7 +42,7 @@ namespace Freeworker
                 using(var ev=new EventWaitHandle(false,EventResetMode.AutoReset))
                 {
                     bool shown=true;
-                    var app=new Host(root,ev,new DesktopMode(root,()=>shown,v=>{shown=v;return true;}));
+                    var app=new Host(root,ev,new DesktopMode(()=>shown,v=>{shown=v;return true;}));
                     app.ScanDesktop=()=>DesktopScan.FolderFiles(desk).Concat(new[]{SystemItems.Computer,SystemItems.Bin}).ToList();
                     app.Startup+=delegate{app.Dispatcher.BeginInvoke(new Action(()=>app.CheckUi(desk,watch)));};
                     app.Run();
@@ -78,9 +78,25 @@ namespace Freeworker
                 ToggleIcons();if(!HidingIcons)throw new Exception("switch on");
                 Console.WriteLine("OK system zone and reversible switching");
                 await Task.Delay(150);
-                Capture("dashboard",hub);Capture("zone",zw);
-                CapturePreview();
+                Capture("dashboard",hub);zw.Glass.Transition(false,false);Capture("zone",zw);
+                foreach(var sample in windows.Values)sample.Glass.Transition(true,false);CapturePreview();
                 VerifyInlineTitle(zw,d);
+                var label=Descendants<TextBlock>(zw).First(x=>x.Text==d.Title);
+                if(Math.Abs(label.TranslatePoint(new Point(label.ActualWidth/2,0),zw).X-zw.ActualWidth/2)>1.5)throw new Exception("name not centered");
+                var controls=Descendants<Button>(zw).Where(b=>b.ToolTip as string=="分区菜单" || b.ToolTip as string=="移除分区（需确认）").ToList();
+                zw.ShowControls(false);if(controls.Count!=2||controls.Any(b=>b.IsVisible))throw new Exception("idle controls");
+                zw.ShowControls(true);zw.UpdateLayout();if(controls.Any(b=>!b.IsVisible))throw new Exception("hover controls");
+                zw.Glass.Transition(true,false);Capture("hover",zw);zw.ShowControls(false);zw.Glass.Transition(false,false);Capture("idle",zw);
+                var body=Descendants<ScrollViewer>(zw).Single(v=>v.Content is WrapPanel);
+                TestClick(body,2,true);zw.UpdateLayout();if(!d.Collapsed)throw new Exception("body did not fold");
+                double savedHeight=d.Height,savedTop=d.Top;
+                zw.HoverTick(true);zw.UpdateLayout();
+                if(!d.Collapsed||!body.IsVisible||zw.Height<=48)throw new Exception("preview open");
+                zw.Render();zw.HoverTick(false);zw.UpdateLayout();
+                if(!d.Collapsed||body.IsVisible||zw.Height!=48||d.Height!=savedHeight||d.Top!=savedTop)throw new Exception("preview restore");
+                Console.WriteLine("OK hover expansion without changing saved layout");
+                TestClick((Grid)VisualTreeHelper.GetParent(label),2,false);zw.UpdateLayout();if(d.Collapsed)throw new Exception("header did not expand");
+                Console.WriteLine("OK centered label, hover controls, body fold and header expand");
                 if(Descendants<TextBlock>(zw).Any(t=>t.Text=="4") ||
                    Descendants<TextBlock>(hub).Any(t=>t.Text.EndsWith(" 项")) ||
                    Descendants<Border>(zw).Any(b=>b.Width==5 && b.Height==17))
@@ -91,9 +107,37 @@ namespace Freeworker
                     throw new Exception("Hidden scrolling");
                 list.ScrollToBottom();zw.UpdateLayout();await Task.Delay(100);
                 if(list.VerticalOffset<=0)throw new Exception("Cannot scroll");
+                list.ScrollToVerticalOffset(24);zw.UpdateLayout();await Task.Delay(100);
+                var firstTile=(FrameworkElement)((WrapPanel)list.Content).Children[0];
+                double offset=list.VerticalOffset;
+                int opened=0;zw.OpenOverride=p=>{if(p==d.Paths[0])opened++;};
+                TestClick(firstTile,1,true);TestClick(firstTile,1,false);firstTile.ReleaseMouseCapture();
+                if(opened!=0 || d.Collapsed)throw new Exception("single click action");
+                TestClick(firstTile,2,true);TestClick(firstTile,2,false);
+                if(opened!=1||d.Collapsed)throw new Exception("double click action");zw.OpenOverride=null;
+                await Task.Delay(150);zw.UpdateLayout();
+                if(offset==0 || Math.Abs(offset-list.VerticalOffset)>0.01)throw new Exception("click scrolled tiles");
                 list.ScrollToTop();zw.ApplyPosition();zw.UpdateLayout();
+                zw.Render();zw.UpdateLayout();
+                if(firstTile!=((WrapPanel)list.Content).Children[0])throw new Exception("tile rebuilt");
+                foreach(var item in new[]{d.Paths[0],watch,SystemItems.Bin,SystemItems.Computer}){
+                    if(!NativeMenu.Show(item,firstTile,true,true))throw new Exception("no shell menu "+item);
+                }
+                Console.WriteLine("OK native menus for file, directory, bin, computer and stable pointer focus");
                 Console.WriteLine("OK minimal headers and hidden scrollbar with overflow");
                 hub.Appearance=true;hub.Render();await Task.Delay(180);Capture("appearance",hub);
+                var choices=Descendants<ComboBox>(hub).ToArray();
+                if(choices.Length!=4)throw new Exception("font controls");
+                if(Ui.Installed("SimSun")){
+                    choices[0].SelectedItem=choices[0].Items.Cast<ComboBoxItem>().First(c=>(string)c.Tag=="SimSun");
+                    hub.UpdateLayout();
+                    var english=Descendants<ComboBox>(hub).ElementAt(3);
+                    english.SelectedItem=english.Items.Cast<ComboBoxItem>().First(c=>(string)c.Tag=="Georgia");
+                    hub.UpdateLayout();Flush();string note;var savedFonts=store.Load(out note);
+                    if(savedFonts.TitleChinese!="SimSun"||savedFonts.LatinFont!="Georgia"||!Ui.Heading.Source.StartsWith("Georgia, SimSun")||Ui.Font.Source.Contains("SimSun"))throw new Exception("font persistence");
+                    Data.TitleChinese=Data.LatinFont="";RefreshFonts();hub.UpdateLayout();
+                    Console.WriteLine("OK independent font choices and persistence");
+                }
                 if(!Descendants<TextBlock>(hub).Any(t=>t.Text=="分区透明度预览")||
                     Descendants<Border>(hub).Any(b=>b.Width==4 && b.Height==14))throw new Exception("Appearance sample");
                 var sliders=Descendants<Slider>(hub).ToArray();
@@ -113,11 +157,11 @@ namespace Freeworker
                 hub.Settings=false;hub.Render();
                 VerifyGrips(zw,d);
                 int baseSize=Data.IconSize;
-                zw.StepIconSize(60);if(d.IconSizeOverride!=0)throw new Exception("precision wheel");
-                zw.StepIconSize(60);
+                var compact=CompactMenu(d,zw,false,zw.BeginTitleEdit,false);
+                if(compact.Items.OfType<MenuItem>().Count()!=4)throw new Exception("compact menu");
+                SetZoneSize(d,48);
                 if(d.IconSizeOverride!=48||pin.EffectiveIconSize(Data)!=baseSize)throw new Exception("local zoom");
-                zw.StepIconSize(960);if(d.IconSizeOverride!=64)throw new Exception("max zoom");
-                zw.StepIconSize(-960);if(d.IconSizeOverride!=24)throw new Exception("min zoom");
+                SetZoneSize(d,24);
                 var sizes=SizeMenu(d);
                 if(!((MenuItem)sizes.Items[2]).IsChecked)throw new Exception("size menu state");
                 ((MenuItem)sizes.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -136,7 +180,7 @@ namespace Freeworker
                 ToggleLock();zw.UpdateLayout();
                 if(Descendants<Thumb>(zw).Count(g=>g.Tag is Vector && g.IsVisible)!=2)throw new Exception("collapsed resize");
                 Fold(d);IconSize(40);
-                Console.WriteLine("OK unlocked, locked, folded, wheel, right-click size and per-folder override");
+                Console.WriteLine("OK unlocked, locked, folded, compact menu, size and per-folder override");
                 var last=d.Paths.Last();Pin(d,new[]{last},d.Paths[0]);
                 if(d.Paths[0]!=last)throw new Exception("reorder");
                 var path=d.Paths[0];
@@ -165,6 +209,12 @@ namespace Freeworker
             }
             catch(Exception ex){Console.WriteLine(ex);}
             finally{Quit();}
+        }
+        static void TestClick(FrameworkElement target,int count,bool preview)
+        {
+            var arg=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=preview?System.Windows.Input.Mouse.PreviewMouseDownEvent:System.Windows.Input.Mouse.MouseDownEvent};
+            typeof(System.Windows.Input.MouseButtonEventArgs).GetProperty("ClickCount").SetValue(arg,count,null);
+            target.RaiseEvent(arg);
         }
         static void DoubleTitle(ZoneWindow window,Zone z)
         {

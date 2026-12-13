@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,8 +20,25 @@ namespace Freeworker
         public const string Ink="#1C2239", Muted="#68718A", Accent="#504BD6", Pale="#EFEEFF", Line="#E5E7F0", Paper="#F6F7FB";
         public static readonly string[] Colors = { "#7970F7", "#399DEB", "#26B99A", "#EAAB4F", "#DA78AF", "#8A9CB7" };
         public static readonly string[] Light = { "#B7B3FF", "#95D5FF", "#80E9CF", "#FFCF86", "#FFAECD", "#CAD6EA" };
-        public static readonly string[] Shades = { "#29274B", "#172F4C", "#123F40", "#463628", "#432B42", "#252F43" };
-        public static readonly FontFamily Font = new FontFamily("Microsoft YaHei UI, Segoe UI");
+        public static readonly string[] Shades = { "#242628", "#172F4C", "#123F40", "#463628", "#432B42", "#252F43" };
+        public static FontFamily Font = new FontFamily("Microsoft YaHei UI, Segoe UI");
+        public static FontFamily Heading=Font;
+        public static readonly string[] Chinese={"Microsoft YaHei UI","Microsoft YaHei","SimSun","KaiTi","FangSong","SimHei","DengXian"};
+        public static readonly string[] Latin={"Segoe UI","Arial","Georgia","Times New Roman","Consolas"};
+        public static readonly string[] Labels={"微软雅黑 UI","微软雅黑","宋体","楷体","仿宋","黑体","等线"};
+        static readonly HashSet<string> available=new HashSet<string>(Fonts.SystemFontFamilies.Select(f=>f.Source),StringComparer.OrdinalIgnoreCase);
+        public static bool Installed(string name){return available.Contains(name);}
+        static string Pick(string name,string[] choices,string fallback){
+            return choices.Contains(name)&&Installed(name)?name:fallback;
+        }
+        static FontFamily Pair(string zh,string en){
+            return new FontFamily((en==""?"":en+", ")+zh+", Microsoft YaHei UI, Segoe UI");
+        }
+        public static void ApplyFonts(Layout d){
+            string zh=Pick(d.ChineseFont,Chinese,"Microsoft YaHei UI"),en=Pick(d.LatinFont,Latin,"");
+            Font=Pair(zh,en);
+            Heading=Pair(Pick(d.TitleChinese,Chinese,zh),Pick(d.TitleLatin,Latin,en));
+        }
         public static readonly FontFamily Glyphs = new FontFamily("Segoe MDL2 Assets");
         static readonly Dictionary<string, SolidColorBrush> brushes = new Dictionary<string, SolidColorBrush>();
         public static SolidColorBrush B(string c)
@@ -79,7 +96,7 @@ namespace Freeworker
             if(center!=null)p.Children.Add(center);
             return p;
         }
-        static ControlTemplate buttonTemplate, thumbTemplate;
+        static ControlTemplate buttonTemplate;
         public static Button Btn(object value, Action action, string bg="Transparent", string color=Ink, string hover="#E9EBF6", double h=34, double pad=12)
         {
             if(buttonTemplate==null) buttonTemplate=(ControlTemplate)XamlReader.Parse(@"
@@ -108,15 +125,13 @@ namespace Freeworker
         static ControlTemplate edgeTemplate;
         public static Thumb ResizeGrip(int x,int y)
         {
-            if(thumbTemplate==null) thumbTemplate=(ControlTemplate)XamlReader.Parse(@"
-<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Thumb'><Grid Background='Transparent'>
-<Path Data='M 4,13 L 13,4 M 9,13 L 13,9' Stroke='#94FFFFFF' StrokeThickness='1.5'/></Grid></ControlTemplate>");
+
             if(edgeTemplate==null)edgeTemplate=(ControlTemplate)XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Thumb'><Border Background='Transparent'/></ControlTemplate>");
             bool corner=x!=0 && y!=0;
             double span=corner?16:7;
             var grip=new Thumb{
-                Template=x==1&&y==1?thumbTemplate:edgeTemplate,
+                Template=edgeTemplate,
                 Cursor=x==0?Cursors.SizeNS:y==0?Cursors.SizeWE:x==y?Cursors.SizeNWSE:Cursors.SizeNESW,
                 HorizontalAlignment=x==0?HorizontalAlignment.Stretch:x<0?HorizontalAlignment.Left:HorizontalAlignment.Right,
                 VerticalAlignment=y==0?VerticalAlignment.Stretch:y<0?VerticalAlignment.Top:VerticalAlignment.Bottom,

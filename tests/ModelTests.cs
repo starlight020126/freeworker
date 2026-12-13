@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -17,7 +17,7 @@ public static class ModelTests
     static void TestNormalize(string dir)
     {
         var layout = Layout.Default();
-        Check(layout.AutoSort && layout.Opacity == 15 && layout.HoverOpacity==100 && !layout.FadeContents && layout.IconSize == 40 && !layout.Locked && !layout.Hidden, "defaults");
+        Check(layout.AutoSort && layout.Opacity == 15 && layout.HoverOpacity==100 && layout.FadeContents && layout.IconSize == 40 && !layout.Locked && !layout.Hidden, "defaults");
         var first = layout.Zones[0];
         var second = layout.Zones[1];
         Check(first.Title == "常用工具" && second.Title == "工作资料" && first.Paths.Count == 0, "default zones");

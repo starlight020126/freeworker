@@ -10,74 +10,19 @@ internal static class MakeIcon
 {
     static readonly int[] Sizes = { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 };
 
-    static GraphicsPath Tile(float x, float y, float w, float h, float r)
-    {
-        var path = new GraphicsPath();
-        float d = r * 2;
-        path.AddArc(x, y, d, d, 180, 90);
-        path.AddArc(x + w - d, y, d, d, 270, 90);
-        path.AddArc(x + w - d, y + h - d, d, d, 0, 90);
-        path.AddArc(x, y + h - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
-    }
-
-    static void Pane(Graphics g, float x, float y, float w, float h, bool floating)
-    {
-        var save = g.Save();
-        if (floating)
-        {
-            g.TranslateTransform(x + w / 2, y + h / 2);
-            g.RotateTransform(10);
-            x = -w / 2; y = -h / 2;
-        }
-        float radius = Math.Min(w, h) * 0.255f;
-        for (int i = 4; i >= 1; i--)
-        {
-            float blur = i * .057f;
-            using (var bottom = Tile(x - blur, y + .18f - blur, w + 2 * blur, h + 2 * blur, radius + blur))
-            using (var shadow = new SolidBrush(Color.FromArgb(13, 20, 12, 89)))
-                g.FillPath(shadow, bottom);
-        }
-        using (var face = Tile(x, y, w, h, radius))
-        using (var fill = new LinearGradientBrush(new PointF(x, y), new PointF(x + w, y + h),
-            floating ? Color.FromArgb(177, 255, 231) : Color.White,
-            floating ? Color.FromArgb(75, 236, 202) : Color.FromArgb(224, 229, 255)))
-            g.FillPath(fill, face);
-        g.Restore(save);
-    }
-
     static void Draw(Graphics g, int size)
     {
-        // Coordinates are in 16-unit space. Snap the grid to whole device pixels.
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        using (var body = Tile(.12f, .12f, 15.76f, 15.76f, 3.72f))
-        using (var color = new LinearGradientBrush(new PointF(0, 0), new PointF(11, 19),
-            Color.FromArgb(116, 118, 252), Color.FromArgb(47, 36, 146)))
-        using (var highlight = new Pen(Color.FromArgb(68, 255, 255, 255), .16f))
-        using (var edge = Tile(.21f, .21f, 15.58f, 15.58f, 3.64f))
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        using(var mark=new GraphicsPath(FillMode.Winding))
         {
-            var stops = new ColorBlend();
-            stops.Positions = new float[] { 0, .52f, 1 };
-            stops.Colors = new Color[] { Color.FromArgb(116, 118, 252),
-                Color.FromArgb(82, 73, 218), Color.FromArgb(47, 36, 146) };
-            color.InterpolationColors = stops;
-            g.FillPath(color, body);
-            g.DrawPath(highlight, edge);
+            mark.AddPolygon(new PointF[]{new PointF(.7f,1.5f),new PointF(12.8f,1.5f),new PointF(12.1f,3.8f),new PointF(3.1f,3.8f),new PointF(3.1f,5.5f),new PointF(6.7f,5.5f),new PointF(7.2f,7.7f),new PointF(3.1f,7.7f),new PointF(3.1f,14.5f),new PointF(.7f,14.5f)});
+            mark.AddPolygon(new PointF[]{new PointF(3.9f,8.5f),new PointF(6.2f,8.5f),new PointF(6.95f,11.3f),new PointF(8.5f,5.5f),new PointF(10.5f,5.5f),new PointF(12,11.3f),new PointF(13.5f,5.5f),new PointF(15.8f,5.5f),new PointF(13.2f,14.5f),new PointF(10.9f,14.5f),new PointF(9.45f,9.4f),new PointF(8.1f,14.5f),new PointF(5.7f,14.5f)});
+            using(var edge=new Pen(Color.FromArgb(225,255,255,255),size<=24?1.1f:.55f)){
+                edge.LineJoin=LineJoin.Round;g.DrawPath(edge,mark);
+            }
+            using(var ink=new SolidBrush(Color.FromArgb(12,15,19)))g.FillPath(ink,mark);
         }
-        float unit = 16f / size;
-        float inset = (float)Math.Round(3 / unit) * unit;
-        float end = 16 - inset;
-        float cutoff = (float)Math.Round(7 / unit) * unit;
-        float gap = (float)Math.Round(1.12f / unit) * unit;
-        float width = end - inset;
-        float square = (width - gap) * .5f;
-        Pane(g, inset, inset, width, cutoff - inset, false);
-        Pane(g, inset, cutoff + gap, square, end - cutoff - gap, false);
-        Pane(g, end - square + .27f, cutoff + gap + .22f, square, square, true);
     }
-
     static Bitmap Render(int size)
     {
         const int aa = 8;

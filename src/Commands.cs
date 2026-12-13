@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -20,9 +20,9 @@ namespace Freeworker
                 "「只显示分区」会暂时收起 Windows 图标。隐藏分区或退出时恢复原来的显示状态。\n\n"+
                 "新建分区后可从资源管理器拖入项目，也可以在分区间拖动。移除仅取消显示，不会删除原文件。\n\n"+
                 "关联文件夹会显示该目录的第一层内容，每隔约 3 秒更新。要更改文件，请打开源文件夹。\n\n"+
-                "拖标题移动，双击标题栏可直接改名。回车保存，Esc 取消，点击右侧箭头折叠或展开。\n\n"+
+                "拖标题移动，双击名称改名，回车保存，Esc 取消。双击空白处折叠或展开。\n\n"+
                 "拖左右边改宽度，拖上下边改高度，拖四角同时缩放。\n\n"+
-                "在分区内按住 Ctrl 滚动滚轮，或右键选择「图标大小」。选「跟随全局」可恢复默认大小。\n\n"+
+                "移入分区，点左上角三横菜单 → 视图 → 图标大小。选「跟随全局」可恢复默认大小。\n\n"+
                 (Hotkey?"Ctrl + Alt + Q 切换显示。":"快捷键 Ctrl + Alt + Q 被占用，请使用托盘菜单。")+
                 "关闭管理窗口后，双击托盘图标或重新运行程序即可打开。");
         }
@@ -53,7 +53,7 @@ namespace Freeworker
             var d=new OpenFileDialog {Title="选择要加入「"+z.Title+"」的文件",Filter="所有文件|*.*",Multiselect=true,DereferenceLinks=false,CheckFileExists=true};
             if(d.ShowDialog()==true)Pin(z,d.FileNames);
         }
-        void DeleteZone(Zone z)
+        internal void DeleteZone(Zone z)
         {
             string detail=Organizer.Mirror(z)?"只会取消关联，源文件夹保持不变。":"原文件不受影响。当前项目将停止自动收录，可在偏好设置中恢复。";
             if(!Ask("移除分区「"+z.Title+"」？\n\n"+detail))return;
@@ -62,7 +62,7 @@ namespace Freeworker
         internal MenuItem SizeMenu(Zone z)
         {
             var sizes=Ui.Item("图标大小",null);
-            sizes.InputGestureText="Ctrl + 滚轮";
+
             var inherit=Ui.Item("跟随全局（"+Data.IconSize+"）",()=>SetZoneSize(z,0));
             inherit.IsCheckable=true;inherit.IsChecked=z.IconSizeOverride==0;
             sizes.Items.Add(inherit);sizes.Items.Add(new Separator());
@@ -112,21 +112,34 @@ namespace Freeworker
             menu.Items.Add(Ui.Item("移除此分区…",()=>DeleteZone(z)));
             menu.IsOpen=true;
         }
-        public void FileMenu(Zone z,string path,FrameworkElement at,bool mouse)
+        internal ContextMenu CompactMenu(Zone z,FrameworkElement at,bool mouse,Action edit,bool show=true)
         {
             var menu=Ui.Menu(at,mouse);
+            menu.Items.Add(Ui.Item("重命名分区",()=>Dispatcher.BeginInvoke(edit)));
+            var view=Ui.Item("视图",null);
+            view.Items.Add(SizeMenu(z));
+            view.Items.Add(Ui.Item("分区颜色…",()=>Rename(z)));
+            view.Items.Add(Ui.Item(z.Collapsed?"展开":"收起",()=>Fold(z)));
+            menu.Items.Add(view);
+            if(Organizer.Mirror(z))menu.Items.Add(Ui.Item("打开源文件夹",()=>Open(z.Folder,false)));
+            else {
+                var sort=Ui.Item("排序方式",null);
+                Action<bool> order=reverse=>{z.Paths.Sort((a,b)=>(reverse?-1:1)*StringComparer.CurrentCultureIgnoreCase.Compare(DesktopScan.Label(a),DesktopScan.Label(b)));Update(true);};
+                sort.Items.Add(Ui.Item("名称 A → Z",()=>order(false)));sort.Items.Add(Ui.Item("名称 Z → A",()=>order(true)));
+                menu.Items.Add(sort);
+            }
+            menu.Items.Add(new Separator());menu.Items.Add(Ui.Item("管理 freeworker",ShowHub));
+            if(show)menu.IsOpen=true;
+            return menu;
+        }
+        public void FileMenu(Zone z,string path,FrameworkElement at,bool mouse)
+        {
+            if(NativeMenu.Show(path,at,mouse))return;
+            var menu=Ui.Menu(at,mouse);
             menu.Items.Add(Ui.Item("打开",()=>Open(path,false)));
-            menu.Items.Add(SizeMenu(z));
             if(!SystemItems.Is(path)){
                 menu.Items.Add(Ui.Item("在资源管理器中定位",()=>Open(path,true)));
                 menu.Items.Add(Ui.Item("复制完整路径",delegate{try{Clipboard.SetText(path);}catch(Exception ex){Info(ex.Message);}}));
-            }
-            var move=Ui.Item(Organizer.Mirror(z)?"固定到分区":"移到分区",null);
-            foreach(var target in Data.Zones.Where(a=>a!=z&&!Organizer.Mirror(a)))
-                move.Items.Add(Ui.Item(target.Title,()=>Pin(target,new[]{path})));
-            if(move.Items.Count>0)menu.Items.Add(move);
-            if(!Organizer.Mirror(z)){
-                menu.Items.Add(new Separator());menu.Items.Add(Ui.Item(SystemItems.Is(path)?"从分区移除":"从分区移除（保留原文件）",()=>Unpin(z,path)));
             }
             menu.IsOpen=true;
         }
@@ -157,7 +170,7 @@ namespace Freeworker
                 if(!Ask((warning==null?"":warning+"\n\n")+"用选定的 "+layout.Zones.Count+" 个分区替换当前布局？\n请只导入可信的布局文件，导入时会读取其中引用的图标和目录。"))return;
                 Directory.CreateDirectory(folder);
                 new LayoutStore(Path.Combine(folder,"before-import.json")).Save(Data);
-                Data=layout;Data.Hidden=false;initial=false;
+                Data=layout;Ui.ApplyFonts(Data);hub.FontFamily=Ui.Font;Data.Hidden=false;initial=false;
                 foreach(var z in Data.Zones)Organizer.Clamp(z,Screens());
                 Update(true);Scan();
             }catch(Exception ex){Info("导入失败。\n"+ex.Message);}

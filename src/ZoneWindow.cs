@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Windows;
@@ -22,7 +22,7 @@ namespace Freeworker
         readonly DockPanel dock=new DockPanel();
         readonly List<Thumb> grips=new List<Thumb>();
         internal Func<System.Drawing.Point> Pointer=()=>System.Windows.Forms.Cursor.Position;
-        int wheelRemainder;
+        int lastSize=-1,lastColor=-1; string[] shown;
         readonly WrapPanel tiles=new WrapPanel();
         readonly ScrollViewer viewer;
         readonly Border pager;
@@ -31,7 +31,7 @@ namespace Freeworker
         public int Page;
         public bool Changing;
         int pages=1;
-        Button more;
+        Button more,close;
         public ZoneWindow(Host app,Zone z)
         {
             host=app; zone=z;
@@ -58,13 +58,20 @@ namespace Freeworker
             highlight.IsHitTestVisible=false;highlight.Visibility=Visibility.Collapsed;
             Panel.SetZIndex(highlight,3);
             root.Children.Add(highlight);
-            Glass=new ZoneGlass(root,46);Content=Glass;
+            Glass=new ZoneGlass(root);Content=Glass;
             AllowDrop=true;
-            PreviewMouseWheel+=ChangeIconSize;
-            DragOver+=Over;DragLeave+=delegate{Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
-            MouseRightButtonUp+=delegate(object s, MouseButtonEventArgs e){
-                if(!editingTitle&&!e.Handled){host.ZoneMenu(zone,panel,true);e.Handled=true;}
+            MouseEnter+=delegate{ShowControls(true);HoverDelay(180);};
+            MouseLeave+=delegate{ShowControls(false);HoverDelay(280);};
+            hoverTimer.Tick+=delegate{HoverTick(IsMouseOver);};
+            IsVisibleChanged+=delegate{if(!IsVisible){hoverTimer.Stop();peeking=false;}};
+            Closed+=delegate{hoverTimer.Stop();};
+            PreviewMouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
+                if(e.Handled||editingTitle||!IsBlank(e.OriginalSource as DependencyObject))return;
+                if(e.ClickCount==2){e.Handled=true;host.Fold(zone);}
+                else if(e.ClickCount==1)Keyboard.ClearFocus();
             };
+            DragOver+=Over;DragLeave+=delegate{dragActive=false;HoverDelay(280);Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
+
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(editingTitle)return;
                 if(e.Key==Key.F2){BeginTitleEdit();e.Handled=true;}
@@ -74,10 +81,41 @@ namespace Freeworker
             };
             Render();
         }
+        readonly DispatcherTimer hoverTimer=new DispatcherTimer();
+        bool peeking,menuActive,dragActive;
+        bool Folded {get{return zone.Collapsed&&!peeking;}}
+        void HoverDelay(int ms){
+            hoverTimer.Stop();
+            if(!zone.Collapsed||!IsVisible)return;
+            hoverTimer.Interval=TimeSpan.FromMilliseconds(ms);hoverTimer.Start();
+        }
+        internal void HoverTick(bool inside){
+            hoverTimer.Stop();
+            if(!IsVisible||!zone.Collapsed)return;
+            if(editingTitle||Changing||menuActive||dragActive||IsMouseCaptureWithin){
+                if(peeking||inside)HoverDelay(220);
+                return;
+            }
+            if(peeking==inside)return;
+            peeking=inside;Render();
+        }
+        internal void KeepMenu(ContextMenu menu){
+            menuActive=true;Glass.Dragging(true);
+            menu.Closed+=delegate{menuActive=false;Glass.Dragging(false);HoverDelay(300);};
+        }
+        void TileMenu(string path,FrameworkElement tile,bool mouse){
+            menuActive=true;Glass.Dragging(true);
+            try{host.FileMenu(zone,path,tile,mouse);}
+            finally{menuActive=false;Glass.Dragging(false);HoverDelay(300);}
+        }
         public void ApplyPosition()
         {
             if(Changing)return;
-            Left=zone.Left;Top=zone.Top;Width=zone.Width;Height=zone.Collapsed ? 48 : zone.Height;
+            Left=zone.Left;Top=zone.Top;Width=zone.Width;Height=Folded ? 48 : zone.Height;
+            if(peeking){
+                var area=Host.Screens().FirstOrDefault(a=>a.Contains(zone.Left+zone.Width/2,zone.Top+24));
+                if(!area.IsEmpty&&area.Height>0){Height=Math.Min(Height,area.Height);Top=Math.Max(area.Top,Math.Min(Top,area.Bottom-Height));}
+            }
         }
         void SavePosition()
         {
@@ -119,22 +157,23 @@ namespace Freeworker
             };
             grips.Add(grip);root.Children.Add(grip);
         }
-        void ChangeIconSize(object sender,MouseWheelEventArgs e)
+        bool IsBlank(DependencyObject node)
         {
-            if(editingTitle || Keyboard.Modifiers!=ModifierKeys.Control || zone.Collapsed)return;
-            e.Handled=true;
-            StepIconSize(e.Delta);
+            // Header manages its own drag and double click. Never intercept the tiles or grips.
+            while(node!=null){
+                if(node==header||node==editBar||node is ButtonBase||node is Thumb||node is TextBox)return false;
+                if(node==viewer||node==panel||node==root||node==Glass)return true;
+                if(!(node is Visual))return false;
+                var parent=VisualTreeHelper.GetParent(node);
+                if(parent==tiles)return false;
+                node=parent;
+            }
+            return false;
         }
-        internal void StepIconSize(int delta)
+        internal void ShowControls(bool show)
         {
-            if(Math.Sign(wheelRemainder)!=Math.Sign(delta))wheelRemainder=0;
-            wheelRemainder+=delta;
-            int steps=wheelRemainder/120;
-            if(steps==0)return;
-            wheelRemainder%=120;
-            int current=zone.EffectiveIconSize(host.Data);
-            int next=Math.Min(64,Math.Max(24,current+8*steps));
-            if(current!=next)host.SetZoneSize(zone,next);
+            if(more==null)return;
+            more.Visibility=close.Visibility=show?Visibility.Visible:Visibility.Hidden;
         }
         void Turn(int step)
         {
@@ -145,7 +184,7 @@ namespace Freeworker
         {
             e.Effects=PinDrop.Effect(e,zone);
             bool moving=e.Effects==DragDropEffects.Move;
-            Glass.Dragging(true);
+            dragActive=true;Glass.Dragging(true);
             highlight.Visibility=!moving && e.Effects!=DragDropEffects.None?Visibility.Visible:Visibility.Collapsed;
             panel.BorderBrush=moving?Ui.B("#C4FFFFFF"):Brushes.Transparent;
             e.Handled=true;
@@ -154,7 +193,7 @@ namespace Freeworker
         {
             highlight.Visibility=Visibility.Collapsed;
             panel.BorderBrush=Brushes.Transparent;
-            Glass.Dragging(false);
+            dragActive=false;HoverDelay(280);Glass.Dragging(false);
             string before=null;
             foreach(FrameworkElement tile in tiles.Children)
             {
@@ -169,27 +208,36 @@ namespace Freeworker
         }
         public void Render()
         {
+            if(!zone.Collapsed){peeking=false;hoverTimer.Stop();}
             ApplyPosition();Tint(); Title="freeworker · "+zone.Title;
             header.Cursor=host.Data.Locked?Cursors.Arrow:Cursors.SizeAll;
             header.Background=Brushes.Transparent;
             var items=host.Items(zone);
-            var tools=Ui.Row();
-            if(host.Kind(zone)=="目录离线")tools.Children.Add(Ui.Text("离线",12,"#DDE6FA").Margin(0,0,5));
-            tools.Children.Add(Ui.Mini(zone.Collapsed?"\uE70D":"\uE70E",zone.Collapsed?"展开":"折叠",()=>host.Fold(zone),true));
-            if(Organizer.Mirror(zone))tools.Children.Add(Ui.Mini("\uE8B7","打开源文件夹",()=>host.Open(zone.Folder,false),true));
-            else tools.Children.Add(Ui.Mini("\uE710","添加文件",()=>host.AddFiles(zone),true));
-            more=Ui.Mini("\uE712","分区选项",()=>host.ZoneMenu(zone,more,false),true);tools.Children.Add(more);
-            caption=Ui.Text(zone.Title,14,"White",true).Margin(0,0,4);
+            if(caption==null){
+                more=Ui.Mini("\uE700","分区菜单",()=>{var menu=host.CompactMenu(zone,more,false,BeginTitleEdit,false);KeepMenu(menu);menu.IsOpen=true;},true);
+                close=Ui.Mini("\uE711","移除分区（需确认）",()=>host.DeleteZone(zone),true);
+                more.Focusable=close.Focusable=false;
+                var bar=new Grid();more.HorizontalAlignment=HorizontalAlignment.Left;close.HorizontalAlignment=HorizontalAlignment.Right;
+                bar.Children.Add(more);bar.Children.Add(close);
+                caption=Ui.Text(zone.Title,16,"White",true);caption.HorizontalAlignment=HorizontalAlignment.Center;
+                caption.TextAlignment=TextAlignment.Center;caption.Cursor=Cursors.IBeam;caption.Margin=new Thickness(34,0,34,0);
+                bar.Children.Add(caption);header.Child=bar.Margin(8,0,8);ShowControls(IsMouseOver);
+            }
+            FontFamily=Ui.Font;caption.FontFamily=titleInput.FontFamily=Ui.Heading;
             UpdateCaption();
-            header.Child=Ui.LineUp(null,tools,caption).Margin(16,0,9);
+            if(host.Kind(zone)=="目录离线")caption.Text+=" · 离线";
             foreach(var grip in grips)
                 grip.Visibility=host.Data.Locked||(zone.Collapsed&&((Vector)grip.Tag).Y!=0)?Visibility.Collapsed:Visibility.Visible;
-            viewer.Visibility=zone.Collapsed?Visibility.Collapsed:Visibility.Visible;
+            viewer.Visibility=Folded?Visibility.Collapsed:Visibility.Visible;
             pages=Math.Max(1,(items.Count+PageSize-1)/PageSize); Page=Math.Min(Page,pages-1);
-            pager.Visibility=pages>1&&!zone.Collapsed?Visibility.Visible:Visibility.Collapsed;
+            pager.Visibility=pages>1&&!Folded?Visibility.Visible:Visibility.Collapsed;
             pageText.Text=(Page+1)+" / "+pages;
+            if(Folded)return;
+            var current=items.Skip(Page*PageSize).Take(PageSize).ToArray();
+            int pixels=zone.EffectiveIconSize(host.Data);
+            if(current.Length>0&&shown!=null&&pixels==lastSize&&zone.Color==lastColor&&shown.SequenceEqual(current))return;
+            shown=current;lastSize=pixels;lastColor=zone.Color;
             tiles.Children.Clear();
-            if(zone.Collapsed)return;
             if(items.Count==0)
             {
                 string msg=Organizer.Mirror(zone)?host.FolderStatus(zone):"拖入文件、文件夹或快捷方式";
@@ -200,8 +248,25 @@ namespace Freeworker
             }
             viewer.VerticalContentAlignment=VerticalAlignment.Top;
             viewer.Content=tiles;
-            foreach(string path in items.Skip(Page*PageSize).Take(PageSize)) tiles.Children.Add(Tile(path));
+            foreach(string path in current) tiles.Children.Add(Tile(path));
         }
+#if TESTING
+        internal Action<string> OpenOverride { get; set; }
+#endif
+        void OpenTile(string path)
+        {
+#if TESTING
+            if(OpenOverride!=null){OpenOverride(path);return;}
+#endif
+            host.Open(path,false);
+        }
+        bool pointerFocus;
+        internal void FocusTile(FrameworkElement tile)
+        {
+            pointerFocus=true;
+            try{tile.Focus();}finally{pointerFocus=false;}
+        }
+        internal void InvalidateTiles(){shown=null;}
         FrameworkElement Tile(string path)
         {
             int size=zone.EffectiveIconSize(host.Data);
@@ -221,18 +286,20 @@ namespace Freeworker
             }
             artwork.Children.Add(img);
             var col=Ui.Col(artwork,name);
-            var icon=Ui.Box(col,"Transparent",8);
+            var icon=Ui.Box(col,"Transparent",5);
             icon.ToolTip=SystemItems.Label(path)??path;icon.Tag=path;icon.Width=width;icon.Height=size+50;
-            icon.Cursor=Cursors.Hand;icon.Focusable=true;icon.FocusVisualStyle=null;
+            icon.Cursor=Cursors.Arrow;icon.Focusable=true;icon.FocusVisualStyle=null;
             System.Windows.Automation.AutomationProperties.SetName(icon,DesktopScan.Label(path));
+            // WPF normally scrolls a partially visible tile into view on focus, moving it between clicks.
+            icon.RequestBringIntoView+=delegate(object s,RequestBringIntoViewEventArgs e){if(pointerFocus)e.Handled=true;};
             icon.GotKeyboardFocus+=delegate{icon.Background=Ui.B("#34FFFFFF");};
             icon.LostKeyboardFocus+=delegate{ icon.Background=Ui.B("#00FFFFFF");};
             icon.MouseEnter+=delegate{icon.Background=Ui.B("#28FFFFFF");};
             icon.MouseLeave+=delegate{icon.Background=Ui.B(icon.IsKeyboardFocused?"#34FFFFFF":"#00FFFFFF");};
             Point? start=null;
             icon.MouseLeftButtonDown+=delegate(object s, MouseButtonEventArgs e){
-                icon.Focus();e.Handled=true;
-                if(e.ClickCount==2){start=null;host.Open(path,false);}
+                FocusTile(icon);e.Handled=true;
+                if(e.ClickCount==2){start=null;OpenTile(path);}
                 else if(icon.CaptureMouse())start=e.GetPosition(icon);
             };
             icon.MouseLeftButtonUp+=delegate{start=null;icon.ReleaseMouseCapture();};
@@ -244,11 +311,11 @@ namespace Freeworker
                 icon.ReleaseMouseCapture();PinDrop.Begin(icon,path);
             };
             icon.MouseRightButtonUp+=delegate(object s, MouseButtonEventArgs e){
-                e.Handled=true; host.FileMenu(zone,path,icon,true);
+                e.Handled=true; FocusTile(icon);TileMenu(path,icon,true);
             };
             icon.KeyDown+=delegate(object s,KeyEventArgs e){
                 if(e.Key==Key.Enter){e.Handled=true;host.Open(path,false);}
-                if(e.Key==Key.Apps){e.Handled=true;host.FileMenu(zone,path,icon,false);}
+                if(e.Key==Key.Apps || (e.Key==Key.F10 && Keyboard.Modifiers==ModifierKeys.Shift)){e.Handled=true;TileMenu(path,icon,false);}
                 if(e.Key==Key.Delete && !Organizer.Mirror(zone)){e.Handled=true;host.Unpin(zone,path);}
             };
             return icon;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -279,7 +279,7 @@ namespace Freeworker
         // Use the desktop folder's flags, not a toggle message. Leave all other
         // flags alone and do not write registry values or manipulate Explorer's controls.
         public static bool? DesktopIconsVisible() { return DesktopVisibility(null); }
-        public static bool SetDesktopIconsVisible(bool visible) { return DesktopVisibility(visible) == visible; }
+        public static bool RestoreLegacyIcons() { return DesktopVisibility(true)==true; }
 
         static bool? DesktopVisibility(bool? request)
         {
@@ -306,7 +306,7 @@ namespace Freeworker
                 if ((flags & FWF_DESKTOP) == 0) return null;
                 bool visible = (flags & FWF_NOICONS) == 0;
                 if (!request.HasValue || request.Value == visible) return visible;
-                folder.SetCurrentFolderFlags(FWF_NOICONS, request.Value ? 0 : FWF_NOICONS);
+                folder.SetCurrentFolderFlags(FWF_NOICONS, 0); // Legacy recovery only.
                 folder.GetCurrentFolderFlags(out flags);
                 return (flags & FWF_NOICONS) == 0;
             }

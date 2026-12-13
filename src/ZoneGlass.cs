@@ -16,15 +16,13 @@ namespace Freeworker
         Layout settings;
         bool drag,editing;
         int color=-1;
-        public ZoneGlass(Grid foreground,double headerHeight)
+        public ZoneGlass(Grid foreground)
         {
             contents=foreground;
             // A zero-alpha layered window is click-through on Windows. Keep a one-step
             // alpha hit surface even when the visible background and icons fade completely.
             Children.Add(Ui.Box(null,"#01000000",Radius));
-            var band=Ui.Box(null,"#0EFFFFFF",Radius-1);
-            band.Height=headerHeight;band.VerticalAlignment=VerticalAlignment.Top;
-            shade=Ui.Box(band,"Transparent",Radius);
+            shade=Ui.Box(null,"Transparent",Radius);
             shade.BorderThickness=new Thickness(1);shade.BorderBrush=Ui.B("#40FFFFFF");
             shade.IsHitTestVisible=false;
             Children.Add(shade);

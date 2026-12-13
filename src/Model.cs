@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -117,7 +117,8 @@ namespace Freeworker
         public bool Hidden;
         public int Opacity = 15;
         public int HoverOpacity = 100;
-        public bool FadeContents;
+        public string ChineseFont="", LatinFont="", TitleChinese="", TitleLatin="";
+        public bool FadeContents=true;
         public int IconSize = 40;
         public bool AutoSort = true;
         public bool OnlyZones = true;

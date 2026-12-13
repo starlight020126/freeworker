@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
@@ -62,7 +62,7 @@ namespace Freeworker
             if(Appearance)
             {
                 foot.Child=Ui.LineUp(Ui.Text("所有分区即时生效，自动保存。",12,Ui.Muted),
-                    Ui.Btn("恢复默认外观",delegate{app.Data.Opacity=15;app.Data.HoverOpacity=100;app.Data.FadeContents=false;foreach(var z in app.Data.Zones)z.IconSizeOverride=0;app.IconSize(40);},Ui.Pale,Ui.Accent,"#DFDEFF"));
+                    Ui.Btn("恢复默认外观",delegate{app.Data.Opacity=15;app.Data.HoverOpacity=100;app.Data.FadeContents=true;foreach(var z in app.Data.Zones)z.IconSizeOverride=0;app.Data.TitleChinese=app.Data.TitleLatin=app.Data.ChineseFont=app.Data.LatinFont="";app.Data.IconSize=40;app.RefreshFonts();},Ui.Pale,Ui.Accent,"#DFDEFF"));
             }
             else if(!Settings)
             {
@@ -72,7 +72,7 @@ namespace Freeworker
                 var status=Ui.Row(Ui.Text(app.Hotkey?"Ctrl + Alt + Q":"托盘双击",12,Ui.Muted).Margin(9,0,0,0),Ui.Text(app.Hotkey?"切换显示":"打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.3   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.5   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
             shell.Children.Add(Settings?Preferences():Appearance?StylePage():Dashboard());
@@ -115,7 +115,7 @@ namespace Freeworker
             more.Click+=delegate{app.ZoneMenu(z,more,false);};
             var ops=Ui.Row(folder?Ui.Mini("\uE838","打开源文件夹",()=>app.Open(z.Folder,false)):
                 Ui.Mini("\uE710","添加文件",()=>app.AddFiles(z)),
-                Ui.Mini(z.Collapsed?"\uE70D":"\uE70E",z.Collapsed?"展开":"折叠",()=>app.Fold(z)).Margin(5,0,5),more);
+                more.Margin(5,0,0));
             var r=Ui.Box(Ui.LineUp(badge,ops,titles).Margin(14,0,11),"White",11);
             r.Height=64; r.Margin=new Thickness(0,0,1,7);
             if(!folder)
@@ -132,9 +132,10 @@ namespace Freeworker
             }
             r.MouseRightButtonUp+=delegate{app.ZoneMenu(z,r,true);};return r;
         }
-        UIElement Setting(string title,string detail,UIElement control)
+        UIElement Setting(string title,string detail,UIElement control,FontFamily preview=null)
         {
-            var caption=Ui.Col(Ui.Text(title,14,Ui.Ink,true),Ui.Text(detail,12,Ui.Muted).Margin(0,4));
+            var sampleText=Ui.Text(detail,12,Ui.Muted);if(preview!=null)sampleText.FontFamily=preview;
+            var caption=Ui.Col(Ui.Text(title,14,Ui.Ink,true),sampleText.Margin(0,4));
             var r=Ui.LineUp(null,control,caption.Margin(0,0,12)).Margin(16,0,15);r.Height=74;
             return Ui.Box(r,"White",10).Margin(0,0,0,7);
         }
@@ -167,7 +168,7 @@ namespace Freeworker
                 Ui.Text("移开后，分区恢复原来的透明度。",13,"#E3E8FF").Margin(0,4)).Margin(21);
             text.HorizontalAlignment=HorizontalAlignment.Left;scene.Children.Add(text);
             var demo=new Grid();
-            var header=Ui.LineUp(Ui.Text("常用项目",13,"White",true),Ui.Glyph("\uE712",15,"White"));
+            var header=new Grid();var left=Ui.Glyph("\uE700",13,"White");var right=Ui.Glyph("\uE711",12,"White");left.HorizontalAlignment=HorizontalAlignment.Left;right.HorizontalAlignment=HorizontalAlignment.Right;header.Children.Add(left);header.Children.Add(right);var sampleName=Ui.Text("常用项目",13,"White",true);sampleName.FontFamily=Ui.Heading;header.Children.Add(sampleName.Center());left.Visibility=right.Visibility=Visibility.Hidden;
             header.Height=34; header.VerticalAlignment=VerticalAlignment.Top;
             demo.Children.Add(header.Margin(13,0,14));
             var icons=Ui.Row();
@@ -178,8 +179,8 @@ namespace Freeworker
                 icon.Width=69;icons.Children.Add(icon);
             }
             demo.Children.Add(icons.Center().Margin(0,33));
-            var sample=new ZoneGlass(demo,34){Width=233,Height=110,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,0,20,0)};
-            sample.Apply(app.Data,0);scene.Children.Add(sample);
+            var sample=new ZoneGlass(demo){Width=233,Height=110,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,0,20,0)};
+            sample.MouseEnter+=delegate{left.Visibility=right.Visibility=Visibility.Visible;};sample.MouseLeave+=delegate{left.Visibility=right.Visibility=Visibility.Hidden;};sample.Apply(app.Data,0);scene.Children.Add(sample);
             var sizes=Ui.Row();int index=0;
             foreach(int size in new[]{32,40,48})
             {
@@ -189,13 +190,51 @@ namespace Freeworker
             }
             var list=new StackPanel();
             list.Children.Add(scene);
+            list.Children.Add(FontRow(true));
+            list.Children.Add(FontRow(false));
             list.Children.Add(SliderRow("鼠标移开时的透明度","调到 100% 时，分区背景完全透明。",false,sample));
             list.Children.Add(SliderRow("鼠标悬停时的透明度","调到 0% 时，分区恢复原色。",true,sample));
             list.Children.Add(Setting("图标和文字一起淡出","移开时跟随背景淡出，悬停时恢复清晰。",
                 Switch(app.Data.FadeContents,delegate{app.Data.FadeContents=!app.Data.FadeContents;app.ApplyGlass();Render();},"图标和文字一起淡出")));
-            list.Children.Add(Setting("默认图标大小","在分区内按住 Ctrl 滚动滚轮，可单独调整该分区。",sizes));
+            list.Children.Add(Setting("默认图标大小","移入分区，点左上角三横菜单 → 视图 → 图标大小。",sizes));
             scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             Ui.SlimScroll(scroll);return scroll;
+        }
+        UIElement FontRow(bool title)
+        {
+            var row=Setting(title?"分区标题字体":"界面与文件名字体","项目资料   Freeworker 2026",
+                Ui.Row(FontChoice(title,true),FontChoice(title,false).Margin(8)),title?Ui.Heading:Ui.Font);
+            return row;
+        }
+        ComboBox FontChoice(bool title,bool zh)
+        {
+            var data=app.Data;
+            string selected=title?(zh?data.TitleChinese:data.TitleLatin):(zh?data.ChineseFont:data.LatinFont);
+            var box=new ComboBox{Width=zh?134:164,Height=32,VerticalAlignment=VerticalAlignment.Center,
+                VerticalContentAlignment=VerticalAlignment.Center,FontSize=13,FontFamily=Ui.Font};
+            string label=(title?"分区标题":"界面与文件名")+(zh?"中文字体":"英文字体");
+            box.ToolTip=label;
+            System.Windows.Automation.AutomationProperties.SetName(box,label);
+            box.Items.Add(new ComboBoxItem{Content=(zh?"中文":"英文")+(title?" · 跟随界面":" · 默认"),Tag=""});
+            var names=zh?Ui.Chinese:Ui.Latin;
+            int index=0;
+            for(int i=0;i<names.Length;i++){
+                if(!Ui.Installed(names[i]))continue;
+                box.Items.Add(new ComboBoxItem{Content=zh?Ui.Labels[i]:names[i],FontFamily=new FontFamily(names[i]),Tag=names[i]});
+                if(names[i]==selected)index=box.Items.Count-1;
+            }
+            box.SelectedIndex=index;
+            box.SelectionChanged+=delegate{
+                var choice=box.SelectedItem as ComboBoxItem;
+                if(choice==null||app.Data!=data)return;
+                string name=(string)choice.Tag;
+                if(title){if(zh)data.TitleChinese=name;else data.TitleLatin=name;}
+                else {if(zh)data.ChineseFont=name;else data.LatinFont=name;}
+                double y=scroll.VerticalOffset;
+                app.RefreshFonts();
+                if(Appearance)scroll.ScrollToVerticalOffset(y);
+            };
+            return box;
         }
         UIElement Preferences()
         {

@@ -26,7 +26,7 @@ namespace Freeworker
             header.MouseLeftButtonUp+=delegate{EndHeaderPress();};
             header.LostMouseCapture+=delegate{dragOrigin=null;};
             titleInput=new TextBox{
-                FontFamily=Ui.Font,FontSize=14,FontWeight=FontWeights.SemiBold,
+                TextAlignment=TextAlignment.Center,FontFamily=Ui.Font,FontSize=14,FontWeight=FontWeights.SemiBold,
                 VerticalContentAlignment=VerticalAlignment.Center,MaxLength=60,
                 Background=Brushes.Transparent,BorderThickness=new Thickness(0),
                 Padding=new Thickness(5,0,4,0),Cursor=Cursors.IBeam,
@@ -64,7 +64,7 @@ namespace Freeworker
             {
                 e.Handled=true;
                 EndHeaderPress();
-                BeginTitleEdit();
+                if(e.OriginalSource==caption)BeginTitleEdit();else host.Fold(zone);
                 return;
             }
             if(host.Data.Locked||e.LeftButton!=MouseButtonState.Pressed)return;
@@ -93,7 +93,7 @@ namespace Freeworker
         {
             Title="freeworker · "+zone.Title;
             caption.Text=zone.Title;
-            caption.ToolTip=zone.Title+"   ·   "+host.Kind(zone)+"\n双击标题栏重命名";
+            caption.ToolTip=zone.Title+"   ·   "+host.Kind(zone)+"\n双击名称重命名，双击空白处收放";
         }
         internal void BeginTitleEdit()
         {

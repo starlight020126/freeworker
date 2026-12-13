@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -45,7 +45,7 @@ namespace Freeworker
         internal Func<List<string>> ScanDesktop=DesktopScan.Files;
         public Host(string settingsFolder,EventWaitHandle signal,DesktopMode icons=null)
         {
-            desktop=icons??new DesktopMode(settingsFolder,Shell.DesktopIconsVisible,Shell.SetDesktopIconsVisible);
+            desktop=icons??DesktopLayer.Create(settingsFolder);
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
             folder=settingsFolder;store=new LayoutStore(Path.Combine(folder,"layout.json"));
             showEvent=signal;
@@ -59,6 +59,7 @@ namespace Freeworker
             Data=store.Load(out warning);
             initial=Data==null;
             if(initial)Data=new Layout();
+            Ui.ApplyFonts(Data);
             foreach(var z in Data.Zones)Organizer.Clamp(z,Screens());
             hub=new Hub(this);MainWindow=hub;
             hwnd=new WindowInteropHelper(hub).EnsureHandle();
@@ -141,13 +142,19 @@ namespace Freeworker
             if(Quitting)return;
             Quitting=true;Shutdown();
         }
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            base.OnSessionEnding(e);
+            if(!e.Cancel){syncTimer.Stop();RestoreIcons(true);Flush();}
+        }
         protected override void OnExit(ExitEventArgs e)
         {
             Quitting=true;
             SystemEvents.DisplaySettingsChanged-=OnDisplay;
             if(waitHandle!=null)waitHandle.Unregister(null);
-            syncTimer.Stop(); Flush();
+            syncTimer.Stop();
             if(HidingIcons)RestoreIcons(true);
+            Flush();
             if(Hotkey)UnregisterHotKey(hwnd,HotkeyId);
             if(tray!=null){tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Dispose();}
             if(trayIcon!=null)trayIcon.Dispose();
@@ -164,11 +171,12 @@ namespace Freeworker
         {return offline.Contains(z)?"无法访问源文件夹":mirrors.ContainsKey(z)?"文件夹内没有可见项目":"正在读取文件夹…";}
         public void Refresh()
         {
-            Icons.Clear(); Scan();Update(false);
+            Icons.Clear();foreach(var w in windows.Values)w.InvalidateTiles(); Scan();Update(false);
         }
         void Scan()
         {
             if(Quitting)return;
+            if(DesktopLayer.Lost && desktop.Restore()){soloActive=false;SyncDesktop();}
             if(Data.AutoSort&&!scanning)
             {
                 scanning=true;
@@ -260,7 +268,7 @@ namespace Freeworker
             if(!soloActive)
             {
                 modeWarning=true;
-                Info("Windows 暂时无法收起系统图标。可在偏好设置中重新开启「只显示分区」，或使用桌面右键菜单中的「查看 → 显示桌面图标」。");
+                Info("暂时无法安全收起原桌面图标，已保留系统显示状态。可在偏好设置中重新开启「只显示分区」。");
             }
         }
         public void ToggleHidden(){Data.Hidden=!Data.Hidden;Update(true);}
@@ -292,6 +300,12 @@ namespace Freeworker
             if(overflow)Info("当前屏幕无法平铺全部分区，部分分区会重叠。可拖到其他显示器或手动折叠。");
         }
         public void Opacity(int value){Data.Opacity=value;ApplyGlass();}
+        public void RefreshFonts(){
+            Ui.ApplyFonts(Data);
+            hub.FontFamily=Ui.Font;
+            foreach(var w in windows.Values)w.InvalidateTiles();
+            Update(true);
+        }
         public void ApplyGlass(){foreach(var w in windows.Values)w.Tint();Schedule();}
         public void IconSize(int value){Data.IconSize=value;Update(true);}
         public void SetZoneSize(Zone z,int value)
