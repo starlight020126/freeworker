@@ -60,17 +60,26 @@ namespace Freeworker
             root.Children.Add(highlight);
             Glass=new ZoneGlass(root);Content=Glass;
             AllowDrop=true;
-            MouseEnter+=delegate{ShowControls(true);HoverDelay(180);};
-            MouseLeave+=delegate{ShowControls(false);HoverDelay(280);};
-            hoverTimer.Tick+=delegate{HoverTick(IsMouseOver);};
-            IsVisibleChanged+=delegate{if(!IsVisible){hoverTimer.Stop();peeking=false;}};
+            MouseEnter+=delegate{ShowControls(true);HoverDelay(65);};
+            MouseLeave+=delegate{ShowControls(false);HoverDelay(155);};
+            hoverTimer.Tick+=delegate{
+                if(!IsVisible){hoverTimer.Stop();return;}
+                bool inside=IsMouseOver;
+                if(!inside&&peeking&&revealing){
+                    var p=Pointer();var local=PointFromScreen(new Point(p.X,p.Y));
+                    inside=new Rect(0,0,Width,Height).Contains(local);
+                    if(inside){HoverDelay(80);return;}
+                }
+                HoverTick(inside);
+            };
+            IsVisibleChanged+=delegate{if(!IsVisible){hoverTimer.Stop();peeking=false;StopReveal();}};
             Closed+=delegate{hoverTimer.Stop();};
             PreviewMouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
                 if(e.Handled||editingTitle||!IsBlank(e.OriginalSource as DependencyObject))return;
                 if(e.ClickCount==2){e.Handled=true;host.Fold(zone);}
                 else if(e.ClickCount==1)Keyboard.ClearFocus();
             };
-            DragOver+=Over;DragLeave+=delegate{dragActive=false;HoverDelay(280);Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
+            DragOver+=Over;DragLeave+=delegate{dragActive=false;HoverDelay(155);Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
 
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(editingTitle)return;
@@ -111,17 +120,22 @@ namespace Freeworker
         public void ApplyPosition()
         {
             if(Changing)return;
-            Left=zone.Left;Top=zone.Top;Width=zone.Width;Height=Folded ? 48 : zone.Height;
+            if(revealing&&!preparing){StopReveal();viewer.Visibility=Folded?Visibility.Collapsed:Visibility.Visible;pager.Visibility=pages>1&&!Folded?Visibility.Visible:Visibility.Collapsed;}
+            Left=zone.Left;Width=zone.Width;slot.Height=host.Data.BarHeight-2;editBar.MaxWidth=Math.Min(246,Math.Max(158,Width-24));
+            double h=Folded?host.Data.BarHeight:zone.Height,top=zone.Top;
             if(peeking){
-                var area=Host.Screens().FirstOrDefault(a=>a.Contains(zone.Left+zone.Width/2,zone.Top+24));
-                if(!area.IsEmpty&&area.Height>0){Height=Math.Min(Height,area.Height);Top=Math.Max(area.Top,Math.Min(Top,area.Bottom-Height));}
+                var area=Host.Screens().FirstOrDefault(a=>a.Contains(zone.Left+zone.Width/2,zone.Top+host.Data.BarHeight/2));
+                if(area.Height>0){h=Math.Min(h,area.Height);top=Math.Max(area.Top,Math.Min(top,area.Bottom-h));}
             }
+            if(preparing){targetHeight=h;targetTop=top;return;}
+            Top=top;Height=h;
         }
+        double targetHeight,targetTop;
         void SavePosition()
         {
             zone.Left=Left;zone.Top=Top;zone.Width=Width;
             if(!zone.Collapsed) zone.Height=Height;
-            Organizer.Clamp(zone,Host.Screens()); ApplyPosition();host.Schedule();
+            Organizer.Clamp(zone,Host.Screens(),host.Data.BarHeight); ApplyPosition();host.SyncLoose();host.Schedule();
         }
         void AddGrip(int x,int y)
         {
@@ -132,6 +146,7 @@ namespace Freeworker
             bool active=false;
             grip.DragStarted+=delegate{
                 if(host.Data.Locked || (zone.Collapsed&&y!=0))return;
+                if(revealing)ApplyPosition();
                 Changing=active=true;
                 origin=Pointer();start=new Rect(Left,Top,Width,Height);
                 area=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+Height/2));
@@ -173,7 +188,13 @@ namespace Freeworker
         internal void ShowControls(bool show)
         {
             if(more==null)return;
+            bool entering=show&&more.Visibility!=Visibility.Visible;
             more.Visibility=close.Visibility=show?Visibility.Visible:Visibility.Hidden;
+            if(entering&&SystemParameters.ClientAreaAnimation){
+                var fade=new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromMilliseconds(85)){
+                    FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop};
+                more.BeginAnimation(OpacityProperty,fade);close.BeginAnimation(OpacityProperty,fade);
+            }
         }
         void Turn(int step)
         {
@@ -182,10 +203,11 @@ namespace Freeworker
         }
         void Over(object sender,DragEventArgs e)
         {
-            e.Effects=PinDrop.Effect(e,zone);
+            bool bin=viewer.IsVisible&&new Rect(viewer.RenderSize).Contains(e.GetPosition(viewer))&&tiles.Children.OfType<FrameworkElement>().Any(t=>(string)t.Tag==SystemItems.Bin&&t.IsVisible&&new Rect(t.RenderSize).Contains(e.GetPosition(t)));
+            e.Effects=bin?PinDrop.BinEffect(e):PinDrop.Effect(e,zone);
             bool moving=e.Effects==DragDropEffects.Move;
             dragActive=true;Glass.Dragging(true);
-            highlight.Visibility=!moving && e.Effects!=DragDropEffects.None?Visibility.Visible:Visibility.Collapsed;
+            highlight.Visibility=!bin&&!moving && e.Effects!=DragDropEffects.None?Visibility.Visible:Visibility.Collapsed;
             panel.BorderBrush=moving?Ui.B("#C4FFFFFF"):Brushes.Transparent;
             e.Handled=true;
         }
@@ -193,23 +215,80 @@ namespace Freeworker
         {
             highlight.Visibility=Visibility.Collapsed;
             panel.BorderBrush=Brushes.Transparent;
-            dragActive=false;HoverDelay(280);Glass.Dragging(false);
+            dragActive=false;HoverDelay(155);Glass.Dragging(false);
             string before=null;
             foreach(FrameworkElement tile in tiles.Children)
             {
                 if(!tile.IsVisible || !new Rect(tile.RenderSize).Contains(e.GetPosition(tile)))continue;
                 before=tile.Tag as string;break;
             }
+            if(before==SystemItems.Bin&&viewer.IsVisible&&new Rect(viewer.RenderSize).Contains(e.GetPosition(viewer))){PinDrop.ToBin(e,host);return;}
             PinDrop.Receive(e,host,zone,before);
         }
         public void Tint()
         {
             Glass.Apply(host.Data,zone.Color);
         }
-        public void Render()
+        bool lastFolded,initialized,revealing,preparing;
+        bool refreshAfter;
+        Rect lastBounds;
+        readonly RectangleGeometry mask=new RectangleGeometry();
+        readonly TranslateTransform slide=new TranslateTransform();
+        int generation;
+        internal double RevealHeight {get{return revealing?mask.Rect.Height:Height;}}
+        void StopReveal(){
+            generation++;revealing=false;
+            Glass.Clip=null;Glass.RenderTransform=Transform.Identity;
+            mask.BeginAnimation(RectangleGeometry.RectProperty,null);
+            slide.BeginAnimation(TranslateTransform.YProperty,null);
+        }
+        public void Render(){
+            bool folded=Folded;
+            bool animate=initialized&&IsVisible&&!Changing&&SystemParameters.ClientAreaAnimation&&folded!=lastFolded;
+            if(revealing&&!animate&&IsVisible&&!Changing&&folded==lastFolded&&
+               lastBounds==new Rect(zone.Left,zone.Top,zone.Width,zone.Height)){refreshAfter=true;return;}
+            refreshAfter=false;
+            double from=RevealHeight;
+            double oldTop=Top+(revealing&&Glass.RenderTransform==slide?slide.Y:0);
+            double priorHeight=Height,priorTop=Top;
+            if(revealing)StopReveal();
+            lastBounds=new Rect(zone.Left,zone.Top,zone.Width,zone.Height);
+            lastFolded=folded;initialized=true;
+            preparing=animate;
+            RenderCore();
+            preparing=false;
+            if(!animate)return;
+            double target=targetHeight,finalTop=targetTop;
+            if(Math.Abs(target-from)<1){ApplyPosition();return;}
+            double baseTop=Math.Min(priorTop,finalTop);
+            viewer.Visibility=Visibility.Visible;
+            if(pages>1)pager.Visibility=Visibility.Visible;
+            double ratio=Math.Min(1,Math.Abs(target-from)/Math.Max(1,zone.Height-host.Data.BarHeight));
+            var duration=TimeSpan.FromMilliseconds(Math.Max(95,(folded?230:285)*Math.Sqrt(ratio)));
+            var ease=new System.Windows.Media.Animation.SineEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseInOut};
+            var start=new Rect(0,0,Width,from);var end=new Rect(0,0,Width,target);
+            var anim=new System.Windows.Media.Animation.RectAnimation(start,end,duration){EasingFunction=ease};
+            int id=++generation;revealing=true;
+            mask.Rect=start;Glass.Clip=mask;
+            if(oldTop!=baseTop||finalTop!=baseTop){
+                Glass.RenderTransform=slide;
+                slide.BeginAnimation(TranslateTransform.YProperty,new System.Windows.Media.Animation.DoubleAnimation(oldTop-baseTop,finalTop-baseTop,duration){EasingFunction=ease});
+            }
+            // Keep the backing window stable throughout a reversal. Clip before enlarging it.
+            Top=baseTop;Height=Math.Max(priorTop+priorHeight,finalTop+target)-baseTop;
+            anim.Completed+=delegate{
+                if(id!=generation)return;
+                StopReveal();ApplyPosition();
+                if(refreshAfter){Render();return;}
+                viewer.Visibility=Folded?Visibility.Collapsed:Visibility.Visible;
+                pager.Visibility=pages>1&&!Folded?Visibility.Visible:Visibility.Collapsed;
+            };
+            mask.BeginAnimation(RectangleGeometry.RectProperty,anim);
+        }
+        void RenderCore()
         {
             if(!zone.Collapsed){peeking=false;hoverTimer.Stop();}
-            ApplyPosition();Tint(); Title="freeworker · "+zone.Title;
+            ApplyPosition();if(!preparing)Tint(); Title="freeworker · "+zone.Title;
             header.Cursor=host.Data.Locked?Cursors.Arrow:Cursors.SizeAll;
             header.Background=Brushes.Transparent;
             var items=host.Items(zone);
@@ -228,11 +307,11 @@ namespace Freeworker
             if(host.Kind(zone)=="目录离线")caption.Text+=" · 离线";
             foreach(var grip in grips)
                 grip.Visibility=host.Data.Locked||(zone.Collapsed&&((Vector)grip.Tag).Y!=0)?Visibility.Collapsed:Visibility.Visible;
-            viewer.Visibility=Folded?Visibility.Collapsed:Visibility.Visible;
+            viewer.Visibility=Folded&&!preparing?Visibility.Collapsed:Visibility.Visible;
             pages=Math.Max(1,(items.Count+PageSize-1)/PageSize); Page=Math.Min(Page,pages-1);
-            pager.Visibility=pages>1&&!Folded?Visibility.Visible:Visibility.Collapsed;
+            pager.Visibility=pages>1&&(!Folded||preparing)?Visibility.Visible:Visibility.Collapsed;
             pageText.Text=(Page+1)+" / "+pages;
-            if(Folded)return;
+            if(Folded&&shown!=null)return;
             var current=items.Skip(Page*PageSize).Take(PageSize).ToArray();
             int pixels=zone.EffectiveIconSize(host.Data);
             if(current.Length>0&&shown!=null&&pixels==lastSize&&zone.Color==lastColor&&shown.SequenceEqual(current))return;
@@ -310,6 +389,11 @@ namespace Freeworker
                 start=null;
                 icon.ReleaseMouseCapture();PinDrop.Begin(icon,path);
             };
+            if(path==SystemItems.Bin){
+                icon.DragOver+=delegate{icon.Background=Ui.B("#A0AF3434");};
+                icon.DragLeave+=delegate{icon.Background=Brushes.Transparent;};
+                icon.Drop+=delegate{icon.Background=Brushes.Transparent;};
+            }
             icon.MouseRightButtonUp+=delegate(object s, MouseButtonEventArgs e){
                 e.Handled=true; FocusTile(icon);TileMenu(path,icon,true);
             };

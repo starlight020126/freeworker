@@ -31,7 +31,7 @@ namespace Freeworker
                     File.WriteAllText(Path.Combine(desk,f),"test");
                 foreach(string f in new[]{"学习","设计素材","临时收件箱"})Directory.CreateDirectory(Path.Combine(desk,f));
                 File.WriteAllText(Path.Combine(watch,"计划.md"),"ok");
-                var layout=new Layout{Hidden=true};
+                var layout=new Layout{Hidden=true,GroupNew=true};
                 var doc=new Zone{Title="文档",Color=0,CategoryId=1};
                 var media=new Zone{Title="图片与影音",Color=1,CategoryId=2};
                 var pins=new Zone{Title="常用工具",Color=2};
@@ -69,6 +69,10 @@ namespace Freeworker
                 var d=Data.Zones[0];var pin=Data.Zones[2];
                 var zw=windows[d];
                 if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=6||!Hotkey && hwnd==IntPtr.Zero)throw new Exception("Initial windows");
+                var emptyBin=Shell.BinImage(false);var fullBin=Shell.BinImage(true);
+                if(emptyBin==null||fullBin==null||!Shell.BinFull().HasValue)throw new Exception("Bin state");
+                CaptureBin("empty",emptyBin);CaptureBin("full",fullBin);
+                Console.WriteLine("Bin full="+Shell.BinFull());
                 var sys=Data.Zones.Single(z=>z.CategoryId==5);
                 if(!HidingIcons||!sys.Paths.Contains(SystemItems.Bin)||!sys.Paths.Contains(SystemItems.Computer))throw new Exception("system item migration");
                 if(!Descendants<Border>(zw).Any(b=>b.CornerRadius.TopLeft==7))throw new Exception("new radius");
@@ -90,12 +94,34 @@ namespace Freeworker
                 var body=Descendants<ScrollViewer>(zw).Single(v=>v.Content is WrapPanel);
                 TestClick(body,2,true);zw.UpdateLayout();if(!d.Collapsed)throw new Exception("body did not fold");
                 double savedHeight=d.Height,savedTop=d.Top;
-                zw.HoverTick(true);zw.UpdateLayout();
+                await Task.Delay(390);
+                for(int pass=0;pass<2;pass++){
+                    bool opening=pass==0;
+                    double previous=zw.RevealHeight;
+                    zw.HoverTick(opening);
+                    int steps=0;
+                    for(int frame=0;frame<25;frame++){
+                        await Task.Delay(16);
+                        if(frame==5)zw.Render();
+                        double value=zw.RevealHeight;
+                        if((value-previous)*(opening?1:-1)<-0.6)throw new Exception("bounce "+previous+" -> "+value);
+                        if(Math.Abs(value-previous)>0.1)steps++;
+                        previous=value;
+                    }
+                    if(SystemParameters.ClientAreaAnimation&&steps<3)throw new Exception("too few steps");
+                    Console.WriteLine("Monotonic opening="+opening+" steps="+steps+" end="+previous);
+                }
+                zw.HoverTick(true);await Task.Delay(120);
+                double middle=zw.RevealHeight;
+                Console.WriteLine("Motion "+SystemParameters.ClientAreaAnimation+" middle="+middle+" target="+savedHeight);
+                if(SystemParameters.ClientAreaAnimation&&(middle<=48||middle>=savedHeight))throw new Exception("no intermediate height");
+                zw.HoverTick(false);await Task.Delay(25);
+                zw.HoverTick(true);await Task.Delay(390);zw.UpdateLayout();
                 if(!d.Collapsed||!body.IsVisible||zw.Height<=48)throw new Exception("preview open");
-                zw.Render();zw.HoverTick(false);zw.UpdateLayout();
+                zw.Render();zw.HoverTick(false);await Task.Delay(390);zw.UpdateLayout();
                 if(!d.Collapsed||body.IsVisible||zw.Height!=48||d.Height!=savedHeight||d.Top!=savedTop)throw new Exception("preview restore");
                 Console.WriteLine("OK hover expansion without changing saved layout");
-                TestClick((Grid)VisualTreeHelper.GetParent(label),2,false);zw.UpdateLayout();if(d.Collapsed)throw new Exception("header did not expand");
+                TestClick((Grid)VisualTreeHelper.GetParent(label),2,false);await Task.Delay(390);zw.UpdateLayout();if(d.Collapsed)throw new Exception("header did not expand");
                 Console.WriteLine("OK centered label, hover controls, body fold and header expand");
                 if(Descendants<TextBlock>(zw).Any(t=>t.Text=="4") ||
                    Descendants<TextBlock>(hub).Any(t=>t.Text.EndsWith(" 项")) ||
@@ -125,6 +151,14 @@ namespace Freeworker
                 }
                 Console.WriteLine("OK native menus for file, directory, bin, computer and stable pointer focus");
                 Console.WriteLine("OK minimal headers and hidden scrollbar with overflow");
+                var testArea=new Rect(0,0,1500,900);var snapData=new Layout();
+                snapData.Zones.Add(new Zone{Left=100,Top=120,Width=350,Height=210});
+                var snapped=ZoneWindow.SnapTo(snapData,new Zone(),new Rect(466,124,300,200),testArea);
+                if(snapped.Left!=462||snapped.Top!=120)throw new Exception("snap");
+                var drawn=DrawBounds(new Point(510,410),new Point(110,110),testArea);
+                if(drawn.Width!=400||drawn.Top!=110||!DrawBounds(new Point(1,1),new Point(4,5),testArea).IsEmpty)throw new Exception("draw");
+                for(int i=0;i<3;i++)Scenery.Save(i,Path.Combine(dest,Scenery.Names[i]+".png"));
+                Console.WriteLine("OK snap spacing, reverse draw, tiny drag, wallpapers");
                 hub.Appearance=true;hub.Render();await Task.Delay(180);Capture("appearance",hub);
                 var choices=Descendants<ComboBox>(hub).ToArray();
                 if(choices.Length!=4)throw new Exception("font controls");
@@ -141,7 +175,8 @@ namespace Freeworker
                 if(!Descendants<TextBlock>(hub).Any(t=>t.Text=="分区透明度预览")||
                     Descendants<Border>(hub).Any(b=>b.Width==4 && b.Height==14))throw new Exception("Appearance sample");
                 var sliders=Descendants<Slider>(hub).ToArray();
-                if(sliders.Length!=2 || sliders[0].Value!=85 || sliders[1].Value!=0)throw new Exception("wallpaper defaults");
+                if(sliders.Length!=3 || sliders[1].Value!=85 || sliders[2].Value!=0)throw new Exception("wallpaper defaults");
+                sliders[0].Value=32;Fold(d);await Task.Delay(390);if(zw.Height!=32)throw new Exception("bar");Fold(d);BarSize(48);hub.UpdateLayout();sliders=Descendants<Slider>(hub).Skip(1).ToArray();
                 sliders[0].Value=100;sliders[1].Value=24;
                 if(Data.Opacity!=0 || Data.HoverOpacity!=76)throw new Exception("sliders");
                 Data.FadeContents=true;ApplyGlass();zw.Glass.Transition(false,false);
@@ -169,7 +204,7 @@ namespace Freeworker
                 var portal=Data.Zones[3];
                 SetZoneSize(portal,56);
                 if(portal.EffectiveIconSize(Data)!=56 || Data.IconSize!=baseSize)throw new Exception("folder size");
-                ToggleLock(); Opacity(92);IconSize(48); Fold(d);
+                ToggleLock(); Opacity(92);IconSize(48); Fold(d);await Task.Delay(390);
                 if(Descendants<Thumb>(zw).Any(g=>g.Tag is Vector && g.IsVisible))throw new Exception("locked grips");
                 if(zw.Height!=48 || !Data.Locked || !d.Collapsed) throw new Exception("Collapse");
                 DoubleTitle(zw,d);
@@ -194,7 +229,17 @@ namespace Freeworker
                 await Await(()=>offline.Contains(dir),"disconnected folder");
                 if(Items(dir).Count!=1)throw new Exception("Lost last known snapshot");
                 Directory.Move(watch+"-offline",watch);Scan();await Await(()=>!offline.Contains(dir),"reconnect");
-                ToggleAuto();File.WriteAllText(Path.Combine(desk,"长标题与中文.txt"),"ok");Scan();
+                ToggleAuto();
+                var download=Path.Combine(desk,"新下载.zip");int priorZones=Data.Zones.Count;
+                File.WriteAllText(download,"test");Scan();
+                await Await(()=>loose.ContainsKey(download),"download outside");
+                if(Data.Zones.Count!=priorZones||Data.Zones.Any(z=>z.Paths.Contains(download)))throw new Exception("unexpected group");
+                Pin(pin,new[]{download});if(loose.ContainsKey(download)||!pin.Paths.Contains(download))throw new Exception("loose pin");
+                pin.Remove(download);File.Delete(download);Scan();await Await(()=>!scanning,"removed download");
+                if(!SendFilesToBin(new[]{path},hwnd,true)||!File.Exists(path))throw new Exception("shell queue");
+                Console.WriteLine("OK queued test file without executing operation");
+                if(CanRecycle(SystemItems.Bin)||CanRecycle(desk)||!CanRecycle(path))throw new Exception("recycle validation");
+                File.WriteAllText(Path.Combine(desk,"长标题与中文.txt"),"ok");Scan();
                 if(d.Paths.Count!=3)throw new Exception("auto disabled");
                 ToggleAuto();await Await(()=>d.Paths.Count==4,"auto enabled");
                 ToggleHidden();Flush();string warning;var saved=store.Load(out warning);
@@ -205,11 +250,35 @@ namespace Freeworker
                 MergeDesktop(ScanDesktop());
                 if(Data.Zones.Count!=4 || Data.Zones.Sum(z=>z.Paths.Count)!=13 || initial)throw new Exception("first scan");
                 Console.WriteLine("OK first desktop arrangement");
+                int oldCount=Data.Zones.Count;
+                Data.Locked=true;CreateAt(drawn);Data.Locked=false;
+                if(Data.Zones.Count!=oldCount)throw new Exception("locked creation");
+                hub.Hide();OfferDraw(drawn);await Task.Delay(80);
+                if(offer==null||!offer.IsVisible)throw new Exception("creation overlay");
+                var overlay=offer;var surface=(Canvas)offer.Content;
+                if(surface.Children.Count!=1||surface.InputHitTest(new Point(2,2))!=surface)throw new Exception("outside hit");
+                var handle=new System.Windows.Interop.WindowInteropHelper(overlay).Handle;
+                SendTestMessage(handle,0x201,new IntPtr(1),new IntPtr(0x20002));
+                if(offer!=null||overlay.IsVisible||Data.Zones.Count!=oldCount)throw new Exception("outside click");
+                OfferDraw(drawn);
+                offer.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(offer),Environment.TickCount,System.Windows.Input.Key.Escape){RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent});
+                if(offer!=null||Data.Zones.Count!=oldCount)throw new Exception("escape");
+                Console.WriteLine("OK native mouse down outside and Escape");
+                OfferDraw(drawn);createButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(120);
+                var made=Data.Zones.Last();
+                if(Data.Zones.Count!=oldCount+1||made.Left!=110||made.Top!=110||made.Height!=300||made.Width!=400||!Descendants<TextBox>(windows[made]).Any(box=>box.IsVisible))throw new Exception("draw commit");
+                Console.WriteLine("OK popup, cancel, locked layout, commit and inline edit");
                 Console.WriteLine("freeworker UI integration passed.");result=0;
             }
             catch(Exception ex){Console.WriteLine(ex);}
             finally{Quit();}
         }
+        static void CaptureBin(string name,ImageSource image){
+            var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create((BitmapSource)image));
+            using(var output=File.Create(Path.Combine(dest,name+".png")))enc.Save(output);
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+        static extern IntPtr SendTestMessage(IntPtr hwnd,int msg,IntPtr w,IntPtr l);
         static void TestClick(FrameworkElement target,int count,bool preview)
         {
             var arg=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=preview?System.Windows.Input.Mouse.PreviewMouseDownEvent:System.Windows.Input.Mouse.MouseDownEvent};
@@ -242,6 +311,14 @@ namespace Freeworker
             window.Render();window.UpdateLayout();
             if(editor.Text!="项目资料"||!editor.IsVisible||z.Title!=old)throw new Exception("Draft lost during refresh");
             Capture("rename",window);
+            var frame=Descendants<Border>(window).First(b=>b.MinWidth==158&&b.IsVisible);
+            var draft=editor.Text;
+            foreach(var sample in new[]{"文档",new string('长',60)}){
+                editor.Text=sample;window.UpdateLayout();
+                if(frame.ActualWidth>247||frame.ActualHeight>27||Math.Abs(frame.TranslatePoint(new Point(frame.ActualWidth/2,0),window).X-window.ActualWidth/2)>1)throw new Exception("editor size "+frame.RenderSize);
+            }
+            editor.Text=draft;window.UpdateLayout();
+            Console.WriteLine("OK compact title editor");
             EditorKey(editor,System.Windows.Input.Key.Escape);
             if(editor.IsVisible||z.Title!=old)throw new Exception("Escape");
             DoubleTitle(window,z);editor.Text="    ";EditorKey(editor,System.Windows.Input.Key.Enter);

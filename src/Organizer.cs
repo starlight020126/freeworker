@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -10,7 +10,7 @@ namespace Freeworker
     {
         internal static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
         internal static bool Mirror(Zone z) { return !String.IsNullOrWhiteSpace(z.Folder); }
-        internal static bool Sync(Layout layout, IList<string> desktop)
+        internal static bool Sync(Layout layout, IList<string> desktop,bool add=true)
         {
             if (!layout.AutoSort || desktop == null) return false;
             var current = new HashSet<string>(desktop, Paths);
@@ -24,6 +24,7 @@ namespace Freeworker
                 known.UnionWith(zone.Paths);
             }
             if (layout.Managed.RemoveAll(p => !current.Contains(p) || !known.Contains(p)) > 0) changed = true;
+            if(!add)return changed;
             var groups = desktop.Where(p => !skipped.Contains(p) && !known.Contains(p))
                 .Distinct(Paths).GroupBy(DesktopScan.Category).OrderBy(g => g.Key);
             foreach (var group in groups)
@@ -87,7 +88,7 @@ namespace Freeworker
                 int overflow = i / (rows * cols);
                 z.Left = area.Right - margin - width - (cell / rows) * (width + gap) - 14 * (overflow % 5);
                 z.Top = area.Top + margin + (cell % rows) * (height + gap) + 14 * (overflow % 5);
-                Clamp(z, new[] { area });
+                Clamp(z, new[] { area },layout.BarHeight);
             }
             return n > cols * rows;
         }
@@ -104,7 +105,7 @@ namespace Freeworker
                     double top=sibling.Top;
                     var proposed=new Rect(left,top,width,height);
                     var pad=proposed;pad.Inflate(5,5);
-                    if(a.Contains(proposed) && l.Zones.All(k=>k==z||!pad.IntersectsWith(new Rect(k.Left,k.Top,k.Width,k.Collapsed?48:k.Height))))
+                    if(a.Contains(proposed) && l.Zones.All(k=>k==z||!pad.IntersectsWith(new Rect(k.Left,k.Top,k.Width,k.Collapsed?l.BarHeight:k.Height))))
                     {
                         z.Left=left;z.Top=top;z.Width=width;z.Height=height;return;
                     }
@@ -115,21 +116,21 @@ namespace Freeworker
                 for (double y = a.Top + 22; y + height <= a.Bottom; y += 24)
                 {
                     var r = new Rect(x - 5, y - 5, width + 10, height + 10);
-                    if (l.Zones.All(k => k == z || !r.IntersectsWith(new Rect(k.Left, k.Top, k.Width, k.Collapsed ? 48 : k.Height))))
+                    if (l.Zones.All(k => k == z || !r.IntersectsWith(new Rect(k.Left, k.Top, k.Width, k.Collapsed ? l.BarHeight : k.Height))))
                     { z.Left = x; z.Top = y; return; }
                 }
             z.Left = a.Left + 34 + (l.Zones.Count * 29) % Math.Max(1, (int)(a.Width - width - 60));
             z.Top = a.Top + 34 + (l.Zones.Count * 33) % Math.Max(1, (int)(a.Height - height - 60));
-            Clamp(z, new[] { a });
+            Clamp(z, new[] { a },l.BarHeight);
         }
-        internal static void Clamp(Zone z, Rect[] screens)
+        internal static void Clamp(Zone z, Rect[] screens,int bar=48)
         {
-            var r = new Rect(z.Left, z.Top, z.Width, z.Collapsed ? 48 : z.Height);
+            var r = new Rect(z.Left, z.Top, z.Width, z.Collapsed ? bar : z.Height);
             Rect a = screens.OrderByDescending(s => { var i = Rect.Intersect(s,r); return i.IsEmpty ? 0 : i.Width*i.Height; }).First();
             z.Width = Math.Min(Math.Max(244, z.Width), a.Width);
             z.Height = Math.Min(Math.Max(160, z.Height), a.Height);
             z.Left = Math.Max(a.Left, Math.Min(a.Right - z.Width, z.Left));
-            z.Top = Math.Max(a.Top, Math.Min(a.Bottom - (z.Collapsed ? 48 : z.Height), z.Top));
+            z.Top = Math.Max(a.Top, Math.Min(a.Bottom - (z.Collapsed ? bar : z.Height), z.Top));
         }
     }
 }

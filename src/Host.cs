@@ -50,7 +50,7 @@ namespace Freeworker
             folder=settingsFolder;store=new LayoutStore(Path.Combine(folder,"layout.json"));
             showEvent=signal;
             saveTimer.Tick+=delegate{Flush();};
-            syncTimer.Tick+=delegate{Scan();};
+            syncTimer.Tick+=delegate{Icons.CheckBin();Scan();};
         }
         protected override void OnStartup(StartupEventArgs args)
         {
@@ -60,12 +60,15 @@ namespace Freeworker
             initial=Data==null;
             if(initial)Data=new Layout();
             Ui.ApplyFonts(Data);
-            foreach(var z in Data.Zones)Organizer.Clamp(z,Screens());
+            foreach(var z in Data.Zones)Organizer.Clamp(z,Screens(),Data.BarHeight);
             hub=new Hub(this);MainWindow=hub;
             hwnd=new WindowInteropHelper(hub).EnsureHandle();
             HwndSource.FromHwnd(hwnd).AddHook(Messages);
             Hotkey=RegisterHotKey(hwnd,HotkeyId,0x4003,0x51);
             MakeTray();
+#if !TESTING
+            drawTimer.Tick+=DrawTick;drawTimer.Start();
+#endif
             waitHandle=ThreadPool.RegisterWaitForSingleObject(showEvent,delegate {Dispatcher.BeginInvoke(new Action(ShowHub));},null,-1,false);
             SystemEvents.DisplaySettingsChanged+=OnDisplay;
             if(HidingIcons)RestoreIcons();
@@ -86,7 +89,7 @@ namespace Freeworker
         void OnDisplay(object sender,EventArgs e)
         {
             Dispatcher.BeginInvoke(new Action(delegate{
-                var areas=Screens();foreach(var z in Data.Zones)Organizer.Clamp(z,areas);
+                var areas=Screens();foreach(var z in Data.Zones)Organizer.Clamp(z,areas,Data.BarHeight);
                 if(hub.IsVisible && !areas.Any(a=>a.Contains(hub.Left+48,hub.Top+36)))
                 {hub.Left=areas[0].Left+22;hub.Top=areas[0].Top+22;}
                 Update(true);
@@ -103,6 +106,7 @@ namespace Freeworker
             trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add("管理桌面分区",null,delegate{ShowHub();});
+            menu.Items.Add("框选新建分区",null,delegate{StartDrawing();});
             menu.Items.Add("新建分区…",null,delegate{Create(false);});
             menu.Items.Add("关联文件夹…",null,delegate{Create(true);});
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -150,6 +154,7 @@ namespace Freeworker
         protected override void OnExit(ExitEventArgs e)
         {
             Quitting=true;
+            drawTimer.Stop();CancelDraw();
             SystemEvents.DisplaySettingsChanged-=OnDisplay;
             if(waitHandle!=null)waitHandle.Unregister(null);
             syncTimer.Stop();
@@ -171,20 +176,20 @@ namespace Freeworker
         {return offline.Contains(z)?"无法访问源文件夹":mirrors.ContainsKey(z)?"文件夹内没有可见项目":"正在读取文件夹…";}
         public void Refresh()
         {
-            Icons.Clear();foreach(var w in windows.Values)w.InvalidateTiles(); Scan();Update(false);
+            ClearLoose();Icons.Clear();foreach(var w in windows.Values)w.InvalidateTiles(); Scan();Update(false);
         }
         void Scan()
         {
             if(Quitting)return;
             if(DesktopLayer.Lost && desktop.Restore()){soloActive=false;SyncDesktop();}
-            if(Data.AutoSort&&!scanning)
+            if(!scanning)
             {
                 scanning=true;
                 var snapshot=Data;
                 Task.Run(ScanDesktop).ContinueWith(task=>{
                     Dispatcher.BeginInvoke(new Action(delegate{
                         scanning=false;
-                        if(Quitting || snapshot!=Data||!Data.AutoSort)return;
+                        if(Quitting || snapshot!=Data)return;
                         if(task.IsFaulted){Debug.WriteLine(task.Exception);return;}
                         if(task.Result!=null)MergeDesktop(task.Result);
                     }));
@@ -195,7 +200,8 @@ namespace Freeworker
         internal void MergeDesktop(List<string> files)
         {
             int before=Data.Zones.Count;
-            bool changed=Organizer.Sync(Data,files);
+            desktopFiles=files;
+            bool changed=Organizer.Sync(Data,files,initial||Data.GroupNew);
             if(initial && before==0)
             {
                 if(Data.Zones.Count==0)Data.Zones.Add(new Zone{Title="常用项目"});
@@ -206,7 +212,7 @@ namespace Freeworker
                 foreach(var z in Data.Zones.Skip(before))Organizer.Place(Data,z,SystemParameters.WorkArea);
             }
             initial=false;
-            if(changed)Update(true);
+            if(changed)Update(true);else SyncLoose();
         }
         void ReadFolder(Zone z)
         {
@@ -253,7 +259,10 @@ namespace Freeworker
             if(hub.IsVisible)hub.Render();
             if(save)Schedule();
         }
-        void SyncDesktop()
+        void SyncDesktop(){
+            SyncLayer();SyncLoose();
+        }
+        void SyncLayer()
         {
             bool wanted=Data.OnlyZones&&!Data.Hidden&&Data.Zones.Any(z=>Items(z).Count>0);
             if(!wanted)
@@ -283,12 +292,12 @@ namespace Freeworker
         public void ToggleLock(){Data.Locked=!Data.Locked;Update(true);}
         public void ToggleAuto()
         {
-            if(Data.AutoSort) Organizer.StopAuto(Data);else Data.AutoSort=true;
+            Data.GroupNew=!(Data.AutoSort&&Data.GroupNew);Data.AutoSort=true;
             initial=false;Update(true);Scan();
         }
         public void Fold(Zone z)
         {
-            z.Collapsed=!z.Collapsed;Organizer.Clamp(z,Screens());Update(true);
+            z.Collapsed=!z.Collapsed;Organizer.Clamp(z,Screens(),Data.BarHeight);Update(true);
         }
         public void Reflow()
         {
@@ -301,7 +310,7 @@ namespace Freeworker
         }
         public void Opacity(int value){Data.Opacity=value;ApplyGlass();}
         public void RefreshFonts(){
-            Ui.ApplyFonts(Data);
+            ClearLoose();Ui.ApplyFonts(Data);
             hub.FontFamily=Ui.Font;
             foreach(var w in windows.Values)w.InvalidateTiles();
             Update(true);
@@ -321,7 +330,7 @@ namespace Freeworker
         {
             if(Data.Excluded.Count==0){Info("没有被排除的项目。");return;}
             if(!Ask("清空排除列表并开启自动整理？仍在桌面上的项目会重新归类。"))return;
-            Data.Excluded.Clear();Data.AutoSort=true;Update(true);Scan();
+            Data.Excluded.Clear();Data.AutoSort=true;Data.GroupNew=true;Update(true);Scan();
         }
         public void Pin(Zone z,IEnumerable<string> values,string before=null)
         {
@@ -334,7 +343,7 @@ namespace Freeworker
                 z.Paths.RemoveAll(set.Contains);
                 z.Paths.InsertRange(z.Paths.IndexOf(before),toMove);
             }
-            z.Collapsed=false;Data.Hidden=false;Organizer.Clamp(z,Screens());Update(true);
+            z.Collapsed=false;Data.Hidden=false;Organizer.Clamp(z,Screens(),Data.BarHeight);Update(true);
         }
         public void Unpin(Zone z,string path)
         {

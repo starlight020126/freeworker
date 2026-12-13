@@ -10,6 +10,7 @@ namespace Freeworker
     {
         TextBlock caption;
         Border editBar;
+        Grid slot;
         TextBox titleInput;
         bool editingTitle;
         Point? dragOrigin;
@@ -17,7 +18,7 @@ namespace Freeworker
         // This editor stays in the visual tree across folder refreshes and relayouts.
         void InstallTitleBar()
         {
-            var slot=new Grid{Height=46};
+            slot=new Grid();
             DockPanel.SetDock(slot,Dock.Top);
             dock.Children.Add(slot);
             slot.Children.Add(header);
@@ -38,7 +39,11 @@ namespace Freeworker
             var confirm=Ui.Mini("\uE73E","保存名称（Enter）",()=>FinishTitleEdit(true));
             var cancel=Ui.Mini("\uE711","取消改名（Esc）",()=>FinishTitleEdit(false));
             confirm.Focusable=cancel.Focusable=false;
-            editBar=Ui.Box(Ui.LineUp(null,Ui.Row(confirm,cancel),titleInput),"#FAFBFF",5).Margin(9,7,9,7);
+            confirm.Width=cancel.Width=confirm.Height=cancel.Height=24;
+            editBar=Ui.Box(Ui.LineUp(null,Ui.Row(confirm,cancel),titleInput),"#FAFBFF",5).Margin(9,0,9,0);
+            editBar.HorizontalAlignment=HorizontalAlignment.Center;
+            editBar.VerticalAlignment=VerticalAlignment.Center;
+            editBar.Height=26;editBar.MinWidth=158;editBar.MaxWidth=246;
             editBar.Visibility=Visibility.Collapsed;
             slot.Children.Add(editBar);
             titleInput.KeyDown+=delegate(object sender,KeyEventArgs e){
@@ -84,10 +89,11 @@ namespace Freeworker
             if(Math.Abs(d.X)<SystemParameters.MinimumHorizontalDragDistance &&
                Math.Abs(d.Y)<SystemParameters.MinimumVerticalDragDistance)return;
             EndHeaderPress();
+            if(revealing)ApplyPosition();
             Changing=true;
             try{DragMove();}
             catch(InvalidOperationException){}
-            finally{Changing=false;SavePosition();}
+            finally{Changing=false;FinishMove();}
         }
         void UpdateCaption()
         {

@@ -31,6 +31,10 @@ namespace Freeworker
         [ComImport,Guid("BCFCE0A0-EC17-11D0-8D10-00A0C90F2719"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]interface IMenu3{
             void Query();void Invoke();void GetCommandString();void Handle();[PreserveSig]int HandleMenuMsg2(int msg,IntPtr w,IntPtr l,out IntPtr result);
         }
+#if TESTING
+        [DllImport("user32.dll")]static extern uint GetMenuState(IntPtr menu,uint pos,uint flags);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetMenuString(IntPtr menu,uint pos,System.Text.StringBuilder text,int capacity,uint flags);
+#endif
         public static bool Show(string path,FrameworkElement at,bool mouse,bool probe=false)
         {
             IntPtr pidl=IntPtr.Zero,menu=IntPtr.Zero,child;
@@ -44,6 +48,14 @@ namespace Freeworker
                 SHBindToParent(pidl,ref folderId,out parent,out child);
                 parent.GetUIObjectOf(hwnd,1,ref child,ref id,IntPtr.Zero,out cm);
                 menu=CreatePopupMenu();if(menu==IntPtr.Zero||cm.QueryContextMenu(menu,0,1,0x7fff,0)<0||GetMenuItemCount(menu)<1)return false;
+#if TESTING
+                if(probe&&path==SystemItems.Bin){
+                    for(uint i=0;i<GetMenuItemCount(menu);i++){
+                        var label=new System.Text.StringBuilder(120);GetMenuString(menu,i,label,120,0x400);
+                        if(label.ToString().Contains("清空"))Console.WriteLine("Empty command enabled="+((GetMenuState(menu,i,0x400)&3)==0)+" bin full="+Shell.BinFull());
+                    }
+                }
+#endif
                 if(probe)return true;
                 IMenu3 three=cm as IMenu3;IMenu2 two=cm as IMenu2;
                 hook=delegate(IntPtr window,int msg,IntPtr w,IntPtr l,ref bool handled){

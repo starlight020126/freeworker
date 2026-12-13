@@ -235,8 +235,40 @@ namespace Freeworker
         {
             var thread=new Thread(Load); thread.SetApartmentState(ApartmentState.STA);thread.IsBackground=true;thread.Start();
         }
+        readonly List<WeakReference> bins=new List<WeakReference>();
+        bool? binState;
+        bool checking;
+        public void CheckBin(){
+            bins.RemoveAll(w=>w.Target==null);
+            if(checking||bins.Count==0)return;
+            checking=true;
+            lock(queue)queue.Enqueue(SystemItems.Bin);
+            wake.Set();
+        }
+        void RefreshBin(){
+            bool? state=null;ImageSource icon=null;
+            try{
+                state=Shell.BinFull();
+                if(!state.HasValue||state!=binState){
+                    if(state.HasValue)icon=Shell.BinImage(state.Value);
+                    if(icon==null)icon=Shell.FileIcon(SystemItems.Bin,64);
+                }
+            }catch{}
+            dispatcher.BeginInvoke(new Action(delegate{
+                checking=false;
+                if(icon==null)return;
+                binState=state;cache[SystemItems.Bin]=icon;
+                foreach(var weak in bins){var image=weak.Target as Image;if(image!=null)image.Source=icon;}
+            }));
+        }
         public void Get(string path, Image target)
         {
+            if(string.Equals(path,SystemItems.Bin,StringComparison.OrdinalIgnoreCase)){
+                bins.Add(new WeakReference(target));ImageSource current;
+                if(cache.TryGetValue(path,out current))target.Source=current;
+                else binState=null;
+                CheckBin();return;
+            }
             ImageSource source; if(cache.TryGetValue(path,out source)){target.Source=source;return;}
             List<WeakReference> wait;
             if(!pending.TryGetValue(path,out wait))
@@ -255,6 +287,7 @@ namespace Freeworker
                 string key=null;
                 lock(queue) if(queue.Count!=0) key=queue.Dequeue();
                 if(key==null){wake.WaitOne();continue;}
+                if(key==SystemItems.Bin){RefreshBin();continue;}
                 ImageSource source=null;
                 try { source=Shell.FileIcon(key,64); } catch {}
                 dispatcher.BeginInvoke(new Action(delegate {

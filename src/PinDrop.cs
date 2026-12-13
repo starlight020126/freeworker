@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Linq;
 using System.IO;
@@ -20,6 +20,20 @@ namespace Freeworker
             }
             catch(COMException){}
             finally { current=null; }
+        }
+        internal static DragDropEffects BinEffect(DragEventArgs e){
+            if(SystemItems.Is(current)||(e.AllowedEffects&DragDropEffects.Move)==0)return DragDropEffects.None;
+            return current!=null||e.Data.GetDataPresent(DataFormats.FileDrop,false)?DragDropEffects.Move:DragDropEffects.None;
+        }
+        internal static void ToBin(DragEventArgs e,Host host){
+            e.Handled=true;e.Effects=DragDropEffects.None;
+            try{
+                if(BinEffect(e)==DragDropEffects.None)return;
+                var paths=current!=null?new[]{current}:e.Data.GetData(DataFormats.FileDrop,false) as string[];
+                if(paths==null||paths.Length==0)return;
+                var copy=paths.Distinct(Organizer.Paths).ToArray();
+                host.Dispatcher.BeginInvoke(new Action(()=>host.Recycle(copy)));
+            }catch(COMException){}
         }
         internal static DragDropEffects Effect(DragEventArgs e,Zone z)
         {

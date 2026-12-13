@@ -24,6 +24,29 @@ namespace Freeworker
 
         // Request icons, never file previews. Shell extensions can perform I/O,
         // so the caller runs this on a background STA. Only frozen images cross threads.
+        [StructLayout(LayoutKind.Sequential)]
+        struct BinInfo {public uint size;public long bytes,count;}
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode)]static extern int SHQueryRecycleBin(string root,ref BinInfo info);
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode)]static extern uint ExtractIconEx(string file,int index,out IntPtr large,IntPtr small,uint count);
+        internal static bool? BinFull(){
+            var info=new BinInfo{size=(uint)Marshal.SizeOf(typeof(BinInfo))};
+            return SHQueryRecycleBin(null,ref info)==0?(bool?)(info.count>0):null;
+        }
+        internal static ImageSource BinImage(bool full){
+            IntPtr icon=IntPtr.Zero;
+            try{
+                using(var key=Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon")){
+                    string spec=key==null?null:key.GetValue(full?"full":"empty") as string;
+                    if(string.IsNullOrEmpty(spec))return null;
+                    int sep=spec.LastIndexOf(','),index;
+                    if(sep<=0||!int.TryParse(spec.Substring(sep+1),out index))return null;
+                    string file=Environment.ExpandEnvironmentVariables(spec.Substring(0,sep).Trim().Trim('"'));
+                    if(!System.IO.Path.IsPathRooted(file)||file.StartsWith(@"\\")||ExtractIconEx(file,index,out icon,IntPtr.Zero,1)!=1||icon==IntPtr.Zero)return null;
+                    var result=Imaging.CreateBitmapSourceFromHIcon(icon,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
+                    result.Freeze();return result;
+                }
+            }finally{if(icon!=IntPtr.Zero)DestroyIcon(icon);}
+        }
         public static ImageSource FileIcon(string path, int pixels)
         {
             if (!SystemItems.Is(path) && !FileSystemPath(path)) return null;
@@ -209,7 +232,7 @@ namespace Freeworker
             }));
         }
 
-        static bool IsDesktop(IntPtr hwnd)
+        internal static bool IsDesktop(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero) return false;
             IntPtr shell = GetShellWindow();

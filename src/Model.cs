@@ -115,12 +115,15 @@ namespace Freeworker
         public List<Zone> Zones = new List<Zone>();
         public bool Locked;
         public bool Hidden;
+        public bool Snap=true, DrawZone=true;
+        public int BarHeight=48;
         public int Opacity = 15;
         public int HoverOpacity = 100;
         public string ChineseFont="", LatinFont="", TitleChinese="", TitleLatin="";
         public bool FadeContents=true;
         public int IconSize = 40;
         public bool AutoSort = true;
+        public bool GroupNew=false;
         public bool OnlyZones = true;
         public List<string> Excluded = new List<string>();
         public List<string> Managed = new List<string>();
@@ -135,6 +138,7 @@ namespace Freeworker
 
         public void Normalize()
         {
+            BarHeight=Math.Max(32,Math.Min(60,BarHeight));
             Opacity = Math.Max(0, Math.Min(100, Opacity));
             HoverOpacity = Math.Max(0, Math.Min(100, HoverOpacity));
             if (IconSize != 32 && IconSize != 40 && IconSize != 48) IconSize = 40;

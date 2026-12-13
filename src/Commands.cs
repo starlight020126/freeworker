@@ -171,7 +171,7 @@ namespace Freeworker
                 Directory.CreateDirectory(folder);
                 new LayoutStore(Path.Combine(folder,"before-import.json")).Save(Data);
                 Data=layout;Ui.ApplyFonts(Data);hub.FontFamily=Ui.Font;Data.Hidden=false;initial=false;
-                foreach(var z in Data.Zones)Organizer.Clamp(z,Screens());
+                foreach(var z in Data.Zones)Organizer.Clamp(z,Screens(),Data.BarHeight);
                 Update(true);Scan();
             }catch(Exception ex){Info("导入失败。\n"+ex.Message);}
         }

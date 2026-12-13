@@ -62,7 +62,7 @@ namespace Freeworker
             if(Appearance)
             {
                 foot.Child=Ui.LineUp(Ui.Text("所有分区即时生效，自动保存。",12,Ui.Muted),
-                    Ui.Btn("恢复默认外观",delegate{app.Data.Opacity=15;app.Data.HoverOpacity=100;app.Data.FadeContents=true;foreach(var z in app.Data.Zones)z.IconSizeOverride=0;app.Data.TitleChinese=app.Data.TitleLatin=app.Data.ChineseFont=app.Data.LatinFont="";app.Data.IconSize=40;app.RefreshFonts();},Ui.Pale,Ui.Accent,"#DFDEFF"));
+                    Ui.Btn("恢复默认外观",delegate{app.Data.BarHeight=48;app.Data.Opacity=15;app.Data.HoverOpacity=100;app.Data.FadeContents=true;foreach(var z in app.Data.Zones)z.IconSizeOverride=0;app.Data.TitleChinese=app.Data.TitleLatin=app.Data.ChineseFont=app.Data.LatinFont="";app.Data.IconSize=40;app.RefreshFonts();},Ui.Pale,Ui.Accent,"#DFDEFF"));
             }
             else if(!Settings)
             {
@@ -72,7 +72,7 @@ namespace Freeworker
                 var status=Ui.Row(Ui.Text(app.Hotkey?"Ctrl + Alt + Q":"托盘双击",12,Ui.Muted).Margin(9,0,0,0),Ui.Text(app.Hotkey?"切换显示":"打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.5   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.7.4   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
             shell.Children.Add(Settings?Preferences():Appearance?StylePage():Dashboard());
@@ -82,13 +82,13 @@ namespace Freeworker
         {
             var dock=new DockPanel();
             var badge=Ui.Box(Ui.Glyph("\uE8A9",23,Ui.Accent),"#FDFFFFFF",12);badge.Width=46;badge.Height=46;
-            bool auto=app.Data.AutoSort;
-            var caption=Ui.Col(Ui.Text("按类型自动整理",16,Ui.Ink,true),
-                Ui.Text(auto?"新桌面项目会自动归类。移动图标不会改变文件位置。":"自动归类已暂停。可手动拖入文件，文件夹分区仍会更新。",12,Ui.Muted).Margin(0,5));
-            var banner=Ui.Box(Ui.LineUp(badge,Switch(auto,app.ToggleAuto,"按类型自动整理"),caption.Margin(14,0,10)),"#EFEEFF",13,17);
+            bool auto=app.Data.AutoSort&&app.Data.GroupNew;
+            var caption=Ui.Col(Ui.Text("自动归类新桌面项目",16,Ui.Ink,true),
+                Ui.Text(auto?"新桌面项目会自动归类。移动图标不会改变文件位置。":"新文件留在分区外，可拖入已有分区。",12,Ui.Muted).Margin(0,5));
+            var banner=Ui.Box(Ui.LineUp(badge,Switch(auto,app.ToggleAuto,"自动归类新桌面项目"),caption.Margin(14,0,10)),"#EFEEFF",13,17);
             banner.Background=new LinearGradientBrush(Ui.B("#E7E6FF").Color,Ui.B("#DBF4F1").Color,12);
             DockPanel.SetDock(banner,Dock.Top);dock.Children.Add(banner);
-            var actions=Ui.Row(Ui.Btn("关联文件夹",()=>app.Create(true),"White",Ui.Accent,"#E7E7FC",36,15).Margin(0,0,9),
+            var actions=Ui.Row(Ui.Btn("框选新建",app.StartDrawing).Margin(0,0,6),Ui.Btn("关联文件夹",()=>app.Create(true),"White",Ui.Accent,"#E7E7FC",36,15).Margin(0,0,9),
                 Ui.MainBtn("＋  新建分区",()=>app.Create(false)));
             var title=Ui.LineUp(Ui.Row(Ui.Text("我的分区",17,Ui.Ink,true),
                 Ui.Mini("\uE72C","刷新  F5",app.Refresh).Margin(4)),actions).Margin(1,17,0,12);
@@ -190,6 +190,10 @@ namespace Freeworker
             }
             var list=new StackPanel();
             list.Children.Add(scene);
+            list.Children.Add(BarControl());
+            list.Children.Add(Ui.Text("精选壁纸    ·    点击预览或另存为 4K 图片",13,Ui.Muted,true).Margin(6,8,0,6));
+            list.Children.Add(Scenery.Gallery(this));
+            list.Children.Add(new Border{Height=8});
             list.Children.Add(FontRow(true));
             list.Children.Add(FontRow(false));
             list.Children.Add(SliderRow("鼠标移开时的透明度","调到 100% 时，分区背景完全透明。",false,sample));
@@ -199,6 +203,14 @@ namespace Freeworker
             list.Children.Add(Setting("默认图标大小","移入分区，点左上角三横菜单 → 视图 → 图标大小。",sizes));
             scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             Ui.SlimScroll(scroll);return scroll;
+        }
+        UIElement BarControl(){
+            var slider=new Slider{Minimum=32,Maximum=60,Width=173,Value=app.Data.BarHeight,TickFrequency=1,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,VerticalAlignment=VerticalAlignment.Center};
+            Ui.StyleSlider(slider);
+            var value=Ui.Text(app.Data.BarHeight+" px",14,Ui.Accent,true);value.Width=52;value.TextAlignment=TextAlignment.Right;
+            System.Windows.Automation.AutomationProperties.SetName(slider,"标题栏高度");
+            slider.ValueChanged+=delegate{app.BarSize((int)Math.Round(slider.Value));value.Text=app.Data.BarHeight+" px";};
+            return Setting("标题栏高度","小屏可调至 32，默认 48。收起时同步生效。",Ui.Row(slider,value));
         }
         UIElement FontRow(bool title)
         {
@@ -242,6 +254,8 @@ namespace Freeworker
             list.Children.Add(Ui.Text("桌面与启动",16,Ui.Ink,true).Margin(2,4,0,12));
             list.Children.Add(Setting("只显示分区","自动收起 Windows 原图标，隐藏分区或退出时恢复。",
                 Switch(app.Data.OnlyZones,app.ToggleIcons,"只显示分区")));
+            list.Children.Add(Setting("自动对齐","松手时对齐边缘，按住 Alt 松手可跳过。",Switch(app.Data.Snap,delegate{app.Data.Snap=!app.Data.Snap;app.Schedule();Render();},"自动对齐")));
+            list.Children.Add(Setting("桌面框选新建","只显示分区时，在桌面空白处按住左键拖动。",Switch(app.Data.DrawZone,delegate{app.Data.DrawZone=!app.Data.DrawZone;app.Schedule();Render();},"桌面框选新建")));
             list.Children.Add(Setting("登录时启动","登录 Windows 后在后台恢复桌面分区。",
                 Switch(app.AutoStart,app.StartWithWindows,"登录时启动")));
             list.Children.Add(Ui.Text("布局与数据",16,Ui.Ink,true).Margin(2,15,0,12));

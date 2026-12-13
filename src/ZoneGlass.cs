@@ -44,7 +44,7 @@ namespace Freeworker
         }
         public void Editing(bool value)
         {
-            editing=value;Transition(IsMouseOver||drag,false);
+            editing=value;Transition(IsMouseOver||drag,true);
         }
         public void Transition(bool active,bool animate)
         {
@@ -52,7 +52,7 @@ namespace Freeworker
             active=active||editing;
             double alpha=(active?settings.HoverOpacity:settings.Opacity)/100.0;
             double icons=active || !settings.FadeContents ? 1.0 : alpha;
-            int duration=animate && SystemParameters.ClientAreaAnimation ? (active?125:255) : 0;
+            int duration=animate && SystemParameters.ClientAreaAnimation ? (active?165:265) : 0;
             Fade(shade,alpha,duration);Fade(contents,icons,duration);
         }
         static void Fade(UIElement layer,double target,int duration)
