@@ -2,7 +2,7 @@
 
 **给 Windows 桌面分区，文件留在原处。** 可以让新文件自动归类，也可以自己拖放，或把常用文件夹的内容放在桌面上。鼠标移开时分区淡出，移回来就能看清图标和名称。
 
-[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
+[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
 
 ![freeworker 管理窗口与桌面分区示例。文档、图片与影音、系统图标分开显示。](docs/images/desktop.png)
 
