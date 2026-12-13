@@ -77,12 +77,13 @@ namespace Freeworker
             PreviewMouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
                 if(e.Handled||editingTitle||!IsBlank(e.OriginalSource as DependencyObject))return;
                 if(e.ClickCount==2){e.Handled=true;host.Fold(zone);}
-                else if(e.ClickCount==1)Keyboard.ClearFocus();
+                else if(e.ClickCount==1){host.ClearChoices();Keyboard.ClearFocus();}
             };
             DragOver+=Over;DragLeave+=delegate{dragActive=false;HoverDelay(155);Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
 
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(editingTitle)return;
+                host.ChoiceKeys(zone,e);if(e.Handled)return;
                 if(e.Key==Key.F2){BeginTitleEdit();e.Handled=true;}
                 if(e.Key==Key.F5){host.Refresh();e.Handled=true;}
                 if(e.Key==Key.PageDown && pages>1){Turn(1);e.Handled=true;}
@@ -205,7 +206,7 @@ namespace Freeworker
         {
             bool bin=viewer.IsVisible&&new Rect(viewer.RenderSize).Contains(e.GetPosition(viewer))&&tiles.Children.OfType<FrameworkElement>().Any(t=>(string)t.Tag==SystemItems.Bin&&t.IsVisible&&new Rect(t.RenderSize).Contains(e.GetPosition(t)));
             e.Effects=bin?PinDrop.BinEffect(e):PinDrop.Effect(e,zone);
-            bool moving=e.Effects==DragDropEffects.Move;
+            bool moving=PinDrop.Internal&&e.Effects!=DragDropEffects.None;
             dragActive=true;Glass.Dragging(true);
             highlight.Visibility=!bin&&!moving && e.Effects!=DragDropEffects.None?Visibility.Visible:Visibility.Collapsed;
             panel.BorderBrush=moving?Ui.B("#C4FFFFFF"):Brushes.Transparent;
@@ -371,28 +372,11 @@ namespace Freeworker
             System.Windows.Automation.AutomationProperties.SetName(icon,DesktopScan.Label(path));
             // WPF normally scrolls a partially visible tile into view on focus, moving it between clicks.
             icon.RequestBringIntoView+=delegate(object s,RequestBringIntoViewEventArgs e){if(pointerFocus)e.Handled=true;};
-            icon.GotKeyboardFocus+=delegate{icon.Background=Ui.B("#34FFFFFF");};
-            icon.LostKeyboardFocus+=delegate{ icon.Background=Ui.B("#00FFFFFF");};
-            icon.MouseEnter+=delegate{icon.Background=Ui.B("#28FFFFFF");};
-            icon.MouseLeave+=delegate{icon.Background=Ui.B(icon.IsKeyboardFocused?"#34FFFFFF":"#00FFFFFF");};
-            Point? start=null;
-            icon.MouseLeftButtonDown+=delegate(object s, MouseButtonEventArgs e){
-                FocusTile(icon);e.Handled=true;
-                if(e.ClickCount==2){start=null;OpenTile(path);}
-                else if(icon.CaptureMouse())start=e.GetPosition(icon);
-            };
-            icon.MouseLeftButtonUp+=delegate{start=null;icon.ReleaseMouseCapture();};
-            icon.LostMouseCapture+=delegate{start=null;};
-            icon.MouseMove+=delegate(object s,MouseEventArgs e){
-                if(e.LeftButton!=MouseButtonState.Pressed){start=null;icon.ReleaseMouseCapture();return;}
-                if(!start.HasValue || (e.GetPosition(icon)-start.Value).Length<6) return;
-                start=null;
-                icon.ReleaseMouseCapture();PinDrop.Begin(icon,path);
-            };
+            host.WireChoice(zone,icon,path,()=>FocusTile(icon),()=>OpenTile(path));
             if(path==SystemItems.Bin){
                 icon.DragOver+=delegate{icon.Background=Ui.B("#A0AF3434");};
-                icon.DragLeave+=delegate{icon.Background=Brushes.Transparent;};
-                icon.Drop+=delegate{icon.Background=Brushes.Transparent;};
+                icon.DragLeave+=delegate{host.PaintChoice(zone,icon);};
+                icon.Drop+=delegate{host.PaintChoice(zone,icon);};
             }
             icon.MouseRightButtonUp+=delegate(object s, MouseButtonEventArgs e){
                 e.Handled=true; FocusTile(icon);TileMenu(path,icon,true);

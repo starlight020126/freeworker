@@ -6,8 +6,8 @@ using System.Windows;
 [assembly:AssemblyTitle("freeworker")]
 [assembly:AssemblyDescription("桌面分区与文件夹整理")]
 [assembly:AssemblyProduct("freeworker")]
-[assembly:AssemblyVersion("1.7.4.0")]
-[assembly:AssemblyFileVersion("1.7.4.0")]
+[assembly:AssemblyVersion("1.8.0.0")]
+[assembly:AssemblyFileVersion("1.8.0.0")]
 namespace Freeworker
 {
     internal static class Program

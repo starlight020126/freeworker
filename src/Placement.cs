@@ -91,27 +91,51 @@ namespace Freeworker {
             double w=Math.Min(area.Width,Math.Max(244,r.Width)),h=Math.Min(area.Height,Math.Max(160,r.Height));
             return new Rect(Math.Min(r.Left,area.Right-w),Math.Min(r.Top,area.Bottom-h),w,h);
         }
+        bool extend;
+        string[] prior;
+        bool BoxSelect(Rect box){
+            var hits=loose.Where(p=>box.IntersectsWith(new Rect(p.Value.Left,p.Value.Top,p.Value.Width,p.Value.Height))).Select(p=>p.Key).ToArray();
+            if(scope!=null||!chosen.SetEquals(prior.Concat(hits))){
+                scope=null;chosen.Clear();chosen.UnionWith(prior);chosen.UnionWith(hits);
+                anchor=OrderFor(null).FirstOrDefault(chosen.Contains);PaintChoices();
+            }
+            return hits.Length>0;
+        }
         void DrawTick(object sender,EventArgs e){
             if(offer!=null)return;
-            if(!manual&&!origin.HasValue&&(Data==null||!Data.DrawZone||Data.Locked||!HidingIcons||Data.Hidden)){down=false;return;}
+            if(!manual&&!origin.HasValue&&(Data==null||!HidingIcons||Data.Hidden)){down=false;return;}
             bool pressed=(GetAsyncKeyState(1)&0x8000)!=0;
             bool start=pressed&&!down;down=pressed;
 
             if(!manual&&!origin.HasValue&&!start)return;
-            if(Quitting||Data.Locked||(!manual&&(!Data.DrawZone||!HidingIcons||Data.Hidden))||(GetAsyncKeyState(27)&0x8000)!=0||
+            if(Quitting||(manual&&Data.Locked)||(!manual&&(!HidingIcons||Data.Hidden))||(GetAsyncKeyState(27)&0x8000)!=0||
                 (manual&&shield!=null&&!shield.IsActive)){if(manual||origin.HasValue)CancelDraw();return;}
             if(!origin.HasValue&&!start)return;
             var mouse=System.Windows.Forms.Cursor.Position;
             double scale=HwndSource.FromHwnd(hwnd).CompositionTarget.TransformFromDevice.M11;
             var here=new Point(mouse.X*scale,mouse.Y*scale);
             if(start){
-                if(!manual&&(!Shell.IsDesktop(GetAncestor(WindowFromPoint(mouse),2))||Keyboard.Modifiers!=ModifierKeys.None))return;
+                if(!manual&&(!Shell.IsDesktop(GetAncestor(WindowFromPoint(mouse),2))||(Keyboard.Modifiers&~(ModifierKeys.Control|ModifierKeys.Shift))!=0))return;
                 workArea=Screens().FirstOrDefault(a=>a.Contains(here));
                 if(workArea.Width<=0)return;
-                origin=here;return;
+                origin=here;
+                if(!manual){
+                    extend=Keyboard.Modifiers!=ModifierKeys.None;
+                    prior=extend&&scope==null?chosen.ToArray():new string[0];
+                    if(!extend)ClearChoices();
+                }
+                return;
             }
             if(!origin.HasValue)return;
             Rect rect=DrawBounds(origin.Value,here,workArea);
+            bool create=manual;
+            if(!manual){
+                var raw=new Rect(origin.Value,here);raw.Intersect(workArea);
+                if((origin.Value-here).Length<4)raw=Rect.Empty;
+                bool hit=BoxSelect(raw);
+                create=!hit&&!extend&&Data.DrawZone&&!Data.Locked;
+                if(pressed)rect=raw.Width>0&&raw.Height>0?raw:Rect.Empty;
+            }
             if(pressed){
                 if(rect.IsEmpty){if(outline!=null)outline.Hide();return;}
                 if(outline==null){
@@ -120,12 +144,11 @@ namespace Freeworker {
                     outline=Layer(rect,frame);
                 }
                 outline.Left=rect.Left;outline.Top=rect.Top;outline.Width=rect.Width;outline.Height=rect.Height;
-                ((TextBlock)((Border)outline.Content).Child).Text=Math.Round(rect.Width)+" × "+Math.Round(rect.Height);
+                ((TextBlock)((Border)outline.Content).Child).Text=manual?Math.Round(rect.Width)+" × "+Math.Round(rect.Height):"";
                 if(!outline.IsVisible)outline.Show();return;
             }
             CancelDraw();
-            if(rect.IsEmpty)return;
-            OfferDraw(rect);
+            if(create&&!rect.IsEmpty)OfferDraw(rect);
         }
         void OfferDraw(Rect rect){
             CancelDraw();

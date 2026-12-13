@@ -335,7 +335,7 @@ namespace Freeworker
         public void Pin(Zone z,IEnumerable<string> values,string before=null)
         {
             var added=values.Distinct(Organizer.Paths).ToList();
-            Organizer.Pin(Data,z,added);
+            ClearChoices();Organizer.Pin(Data,z,added);
             if(before!=null&&!added.Contains(before,Organizer.Paths)&&z.Paths.Contains(before))
             {
                 var set=new HashSet<string>(added,Organizer.Paths);

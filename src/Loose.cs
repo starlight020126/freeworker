@@ -36,20 +36,8 @@ namespace Freeworker{
                     name.TextWrapping=TextWrapping.Wrap;name.TextAlignment=TextAlignment.Center;name.Height=34;
                     name.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=3,ShadowDepth=1,Opacity=1};
                     var tile=Ui.Box(Ui.Col(img,name),"#01000000",5);tile.ToolTip=file;tile.Focusable=true;
-                    tile.MouseEnter+=delegate{tile.Background=Ui.B("#38FFFFFF");};
-                    tile.MouseLeave+=delegate{tile.Background=Ui.B("#01000000");};
-                    Point? first=null;
-                    tile.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){
-                        tile.Focus();if(e.ClickCount==2){first=null;Open(file,false);return;}
-                        if(tile.CaptureMouse())first=e.GetPosition(tile);
-                    };
-                    tile.MouseMove+=delegate(object s,MouseEventArgs e){
-                        if(first.HasValue&&e.LeftButton==MouseButtonState.Pressed&&(e.GetPosition(tile)-first.Value).Length>6){
-                            first=null;tile.ReleaseMouseCapture();PinDrop.Begin(tile,file);
-                        }
-                    };
-                    tile.MouseLeftButtonUp+=delegate{first=null;tile.ReleaseMouseCapture();};
-                    tile.LostMouseCapture+=delegate{first=null;};
+                    WireChoice(null,tile,file,()=>tile.Focus(),()=>Open(file,false));
+                    win.PreviewKeyDown+=delegate(object s,KeyEventArgs e){ChoiceKeys(null,e);};
                     tile.MouseRightButtonUp+=delegate{FileMenu(null,file,tile,true);};
                     tile.KeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Enter)Open(file,false);};
                     win.Content=tile;loose[file]=win;

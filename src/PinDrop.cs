@@ -5,31 +5,36 @@ using System.IO;
 using System.Runtime.InteropServices;
 namespace Freeworker
 {
-    // FileDrop is link/copy only. The Move effect applies exclusively to an active
-    // internal drag and moves the reference between zones, never the source file.
     internal static class PinDrop
     {
-        const string Format="freeworker.path";
-        static string current;
-        public static void Begin(FrameworkElement source,string path)
+        static string[] batch;
+        internal static bool Internal {get{return batch!=null;}}
+        internal static DataObject Payload(string[] files){
+            var data=new DataObject("freeworker.path","pin");
+            if(files.Length>0&&files.All(p=>!SystemItems.Is(p)&&Path.IsPathRooted(p)))
+                data.SetData(DataFormats.FileDrop,files,false);
+            return data;
+        }
+        // Outside freeworker the target may copy, never move the source.
+        public static void Begin(FrameworkElement source,string[] selection)
         {
-            if(current!=null)return;
+            if(Internal)return;
             try {
-                current=path;
-                DragDrop.DoDragDrop(source,new DataObject(Format,"pin"),DragDropEffects.Move);
+                batch=selection;
+                DragDrop.DoDragDrop(source,Payload(selection),DragDropEffects.Copy);
             }
             catch(COMException){}
-            finally { current=null; }
+            finally {batch=null;}
         }
         internal static DragDropEffects BinEffect(DragEventArgs e){
-            if(SystemItems.Is(current)||(e.AllowedEffects&DragDropEffects.Move)==0)return DragDropEffects.None;
-            return current!=null||e.Data.GetDataPresent(DataFormats.FileDrop,false)?DragDropEffects.Move:DragDropEffects.None;
+            if(Internal)return batch.Any(SystemItems.Is)?DragDropEffects.None:DragDropEffects.Copy;
+            return (e.AllowedEffects&DragDropEffects.Move)!=0&&e.Data.GetDataPresent(DataFormats.FileDrop,false)?DragDropEffects.Move:DragDropEffects.None;
         }
         internal static void ToBin(DragEventArgs e,Host host){
             e.Handled=true;e.Effects=DragDropEffects.None;
             try{
                 if(BinEffect(e)==DragDropEffects.None)return;
-                var paths=current!=null?new[]{current}:e.Data.GetData(DataFormats.FileDrop,false) as string[];
+                var paths=Internal?batch:e.Data.GetData(DataFormats.FileDrop,false) as string[];
                 if(paths==null||paths.Length==0)return;
                 var copy=paths.Distinct(Organizer.Paths).ToArray();
                 host.Dispatcher.BeginInvoke(new Action(()=>host.Recycle(copy)));
@@ -38,7 +43,7 @@ namespace Freeworker
         internal static DragDropEffects Effect(DragEventArgs e,Zone z)
         {
             if(Organizer.Mirror(z))return DragDropEffects.None;
-            if(current!=null)return DragDropEffects.Move;
+            if(Internal)return DragDropEffects.Copy;
             try {if(e.Data==null || !e.Data.GetDataPresent(DataFormats.FileDrop))return DragDropEffects.None;}
             catch(COMException){return DragDropEffects.None;}
             if((e.AllowedEffects&DragDropEffects.Link)!=0)return DragDropEffects.Link;
@@ -51,7 +56,7 @@ namespace Freeworker
             {
                 var effect=Effect(e,z);
                 if(effect==DragDropEffects.None)return;
-                var files=current!=null?new[]{current}:e.Data.GetData(DataFormats.FileDrop) as string[];
+                var files=Internal?batch:e.Data.GetData(DataFormats.FileDrop) as string[];
                 if(files==null || files.Length==0 || files.Any(f=>String.IsNullOrWhiteSpace(f)||(!SystemItems.Is(f)&&!Path.IsPathRooted(f))))return;
                 host.Pin(z,files,before);e.Effects=effect;
             }
