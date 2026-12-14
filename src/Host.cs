@@ -61,6 +61,9 @@ namespace Freeworker
             if(initial)Data=new Layout();
             Ui.ApplyFonts(Data);
             foreach(var z in Data.Zones)Organizer.Clamp(z,Screens(),Data.BarHeight);
+            if(args.Args.Contains("--align-column")&&Data.Snap&&!Data.Locked&&Data.Zones.Count>0){
+                AlignBelow(Data,Data.Zones.OrderBy(z=>z.Top).First());Schedule();
+            }
             hub=new Hub(this);MainWindow=hub;
             hwnd=new WindowInteropHelper(hub).EnsureHandle();
             HwndSource.FromHwnd(hwnd).AddHook(Messages);

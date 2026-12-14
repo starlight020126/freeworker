@@ -10,7 +10,7 @@ namespace Freeworker
     // Only the color layer and optional foreground fade. No desktop capture or wallpaper polling.
     internal sealed class ZoneGlass:Grid
     {
-        internal const double Radius=7;
+        internal const double Radius=4;
         readonly Border shade;
         readonly Grid contents;
         Layout settings;
@@ -35,7 +35,10 @@ namespace Freeworker
         public void Apply(Layout layout,int index)
         {
             if(index!=color){color=index;shade.Background=Ui.B(Ui.Shades[index]);}
-            settings=layout;Transition(IsMouseOver||drag,false);
+            bool initial=settings==null;
+            settings=layout;
+            if(!initial&&IsVisible&&shade.HasAnimatedProperties)return;
+            Transition(IsMouseOver||drag,false);
         }
         public void Dragging(bool value)
         {
@@ -52,7 +55,7 @@ namespace Freeworker
             active=active||editing;
             double alpha=(active?settings.HoverOpacity:settings.Opacity)/100.0;
             double icons=active || !settings.FadeContents ? 1.0 : alpha;
-            int duration=animate && SystemParameters.ClientAreaAnimation ? (active?165:265) : 0;
+            int duration=animate ? (active?300:360) : 0;
             Fade(shade,alpha,duration);Fade(contents,icons,duration);
         }
         static void Fade(UIElement layer,double target,int duration)
@@ -62,7 +65,7 @@ namespace Freeworker
             layer.Opacity=target;
             if(duration==0 || Math.Abs(from-target)<0.001)return;
             var animation=new DoubleAnimation(from,target,TimeSpan.FromMilliseconds(duration)){
-                FillBehavior=FillBehavior.Stop,EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}};
+                FillBehavior=FillBehavior.Stop,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}};
             layer.BeginAnimation(OpacityProperty,animation);
         }
         internal double BackgroundAlpha{get{return shade.Opacity;}}

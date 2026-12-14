@@ -142,34 +142,69 @@ namespace Freeworker
         {
             var grip=Ui.ResizeGrip(x,y);
             grip.Tag=new Vector(x,y);
+            if(x==1&&y==0){
+                grip.Width=12;
+                grip.MouseEnter+=delegate{grip.Background=Ui.B("#4096CDFF");};
+                grip.MouseLeave+=delegate{grip.Background=Brushes.Transparent;};
+            }
             var origin=new System.Drawing.Point();
             var start=new Rect(); var area=new Rect();var scale=Matrix.Identity;
-            bool active=false;
-            grip.DragStarted+=delegate{
-                if(host.Data.Locked || (zone.Collapsed&&y!=0))return;
+            bool active=false,free=false;
+            var poll=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(16)};
+            if(x==1&&y==0)grip.PreviewMouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
+                if(e.ClickCount!=2||host.Data.Locked)return;
+                e.Handled=true;
                 if(revealing)ApplyPosition();
+                var screen=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+12));
+                var box=new Rect(Left,zone.Top,Width,zone.Collapsed?host.Data.BarHeight:Height);
+                Width=MatchRight(host.Data,zone,box,screen);
+                zone.Width=Width;host.FitStack(zone);
+            };
+            Func<Rect> measure=delegate{
+                var p=Pointer();
+                var offset=scale.Transform(new Vector(p.X-origin.X,p.Y-origin.Y));
+                var raw=ResizeBounds.Compute(start,area,x,y,offset.X,offset.Y);
+                free=free||AltHeld();
+                if(raw==start||free)return raw;
+                return AlignResize(host.Data,zone,start,raw,area,x,y);
+            };
+            Action resize=delegate{
+                if(!active||host.Data.Locked)return;
+                var r=measure();
+                if(x<0)Left=r.Left;
+                if(y<0)Top=r.Top;
+                if(x!=0)Width=r.Width;
+                if(y!=0)Height=r.Height;
+            };
+            poll.Tick+=delegate{resize();};
+            Closed+=delegate{poll.Stop();};
+            grip.DragStarted+=delegate{
+                if(host.Data.Locked || (Folded&&y!=0))return;
+                if(revealing)ApplyPosition();
+                free=AltHeld();
                 Changing=active=true;
                 origin=Pointer();start=new Rect(Left,Top,Width,Height);
                 area=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+Height/2));
                 if(area.Width==0)area=SystemParameters.WorkArea;
                 scale=PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
             };
-            grip.DragDelta+=delegate{
-                if(!active || host.Data.Locked)return;
-                // Keep the opposite edge still even when the window origin moves during the drag.
-                var p=Pointer();
-                var offset=scale.Transform(new Vector(p.X-origin.X,p.Y-origin.Y));
-                var r=ResizeBounds.Compute(start,area,x,y,offset.X,offset.Y);
-                if(x<0)Left=r.Left;
-                if(y<0)Top=r.Top;
-                if(x!=0)Width=r.Width;
-                if(y!=0)Height=r.Height;
-            };
+            grip.DragStarted+=delegate{if(active)poll.Start();};
+            grip.DragDelta+=delegate{resize();};
             grip.DragCompleted+=delegate(object sender,DragCompletedEventArgs e){
                 if(!active)return;
-                Changing=active=false;
-                if(e.Canceled){ApplyPosition();return;}
+                poll.Stop();Changing=active=false;
+                if(e.Canceled||host.Data.Locked){ApplyPosition();return;}
+                var box=measure();
+                Left=box.Left;Width=box.Width;
+                bool follow=x>0&&host.Data.Snap&&!free&&Width!=start.Width;
+                if(peeking){
+                    if(y!=0)zone.Height=box.Height;
+                    zone.Left=Left;zone.Width=Width;
+                    ApplyPosition();host.SyncLoose();host.Schedule();if(follow)host.FitStack(zone);return;
+                }
+                Top=box.Top;Height=box.Height;
                 SavePosition();
+                if(follow)host.FitStack(zone);
             };
             grips.Add(grip);root.Children.Add(grip);
         }
@@ -307,7 +342,7 @@ namespace Freeworker
             UpdateCaption();
             if(host.Kind(zone)=="目录离线")caption.Text+=" · 离线";
             foreach(var grip in grips)
-                grip.Visibility=host.Data.Locked||(zone.Collapsed&&((Vector)grip.Tag).Y!=0)?Visibility.Collapsed:Visibility.Visible;
+                grip.Visibility=host.Data.Locked||(Folded&&((Vector)grip.Tag).Y!=0)?Visibility.Collapsed:Visibility.Visible;
             viewer.Visibility=Folded&&!preparing?Visibility.Collapsed:Visibility.Visible;
             pages=Math.Max(1,(items.Count+PageSize-1)/PageSize); Page=Math.Min(Page,pages-1);
             pager.Visibility=pages>1&&(!Folded||preparing)?Visibility.Visible:Visibility.Collapsed;

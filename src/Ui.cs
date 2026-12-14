@@ -127,11 +127,11 @@ namespace Freeworker
         {
 
             if(edgeTemplate==null)edgeTemplate=(ControlTemplate)XamlReader.Parse(@"
-<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Thumb'><Border Background='Transparent'/></ControlTemplate>");
+<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Thumb'><Border Background='{TemplateBinding Background}'/></ControlTemplate>");
             bool corner=x!=0 && y!=0;
-            double span=corner?16:7;
+            double span=corner?18:9;
             var grip=new Thumb{
-                Template=edgeTemplate,
+                Template=edgeTemplate,Background=Brushes.Transparent,
                 Cursor=x==0?Cursors.SizeNS:y==0?Cursors.SizeWE:x==y?Cursors.SizeNWSE:Cursors.SizeNESW,
                 HorizontalAlignment=x==0?HorizontalAlignment.Stretch:x<0?HorizontalAlignment.Left:HorizontalAlignment.Right,
                 VerticalAlignment=y==0?VerticalAlignment.Stretch:y<0?VerticalAlignment.Top:VerticalAlignment.Bottom,

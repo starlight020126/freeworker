@@ -28,7 +28,7 @@ namespace Freeworker {
                 }
                 if(horizontal<=80){
                     y(r.Top-box.Top);y(r.Bottom-box.Bottom);
-                    y(r.Bottom+12-box.Top);y(r.Top-12-box.Bottom);
+                    y(r.Bottom+4-box.Top);y(r.Top-4-box.Bottom);
                 }
             }
             x(area.Left+22-box.Left);x(area.Right-22-box.Right);
@@ -36,19 +36,96 @@ namespace Freeworker {
             box.Offset(Math.Abs(dx)<=10?dx:0,Math.Abs(dy)<=10?dy:0);
             return box;
         }
+        [DllImport("user32.dll",EntryPoint="GetAsyncKeyState")]
+        static extern short KeyStateNow(int key);
+        static bool AltHeld(){return (KeyStateNow(0x12)&0x8000)!=0;}
+        internal static double MatchRight(Layout data,Zone self,Rect box,Rect area,bool dragging=false){
+            double best=double.MaxValue,width=dragging?double.NaN:box.Width;
+            foreach(var z in data.Zones){
+                if(z==self||z.Top>=box.Top||z.Top<area.Top)continue;
+                double overlap=Math.Min(box.Right,z.Left+z.Width)-Math.Max(box.Left,z.Left);
+                if(overlap<Math.Min(box.Width,z.Width)*0.5)continue;
+                double bottom=z.Top+(z.Collapsed?data.BarHeight:z.Height);
+                double gap=box.Top-bottom;
+                double right=z.Left+z.Width;
+                if(gap< -16||gap>=best||right>area.Right||right-box.Left<244)continue;
+                best=gap;width=right-box.Left;
+            }
+            return width;
+        }
+        internal static Rect AlignResize(Layout data,Zone self,Rect start,Rect box,Rect area,int x,int y){
+            if(!data.Snap)return box;
+            double dx=17,dy=9;
+            double edgeX=x<0?box.Left:box.Right,edgeY=y<0?box.Top:box.Bottom;
+            Action<double> pickX=t=>{
+                double d=t-edgeX;
+                if(Math.Abs(d)<Math.Abs(dx)&&box.Width+x*d>=244&&t>=area.Left&&t<=area.Right)dx=d;
+            };
+            if(x>0)pickX(start.Left+MatchRight(data,self,start,area,true));
+            Action<double> pickY=t=>{
+                double d=t-edgeY;
+                if(Math.Abs(d)<Math.Abs(dy)&&box.Height+y*d>=128&&t>=area.Top&&t<=area.Bottom)dy=d;
+            };
+            foreach(var z in data.Zones){
+                if(z==self)continue;
+                var r=new Rect(z.Left,z.Top,z.Width,z.Collapsed?data.BarHeight:z.Height);
+                if(!area.IntersectsWith(r))continue;
+                if(x<0&&(Math.Max(box.Top-r.Bottom,r.Top-box.Bottom)<=80||
+                    Math.Abs(x>0?box.Left-r.Left:box.Right-r.Right)<=1)){
+                    pickX(x>0?r.Right:r.Left);pickX(x>0?r.Left-12:r.Right+12);
+                }
+                if(y!=0&&Math.Max(box.Left-r.Right,r.Left-box.Right)<=80){
+                    pickY(y>0?r.Bottom:r.Top);pickY(y>0?r.Top-4:r.Bottom+4);
+                }
+            }
+            // Right-edge resizing follows only the nearest zone above.
+            if(Math.Abs(dx)<=16){
+                if(x<0)box.X+=dx;
+                box.Width+=x*dx;
+            }
+            if(Math.Abs(dy)<=8&&Math.Abs(box.Height+y*dy-start.Height)>0.5){
+                if(y<0)box.Y+=dy;
+                box.Height+=y*dy;
+            }
+            return box;
+        }
         void FinishMove(){
-            if(host.Data.Snap&&(Keyboard.Modifiers&ModifierKeys.Alt)==0){
+            if(host.Data.Snap&&!AltHeld()){
                 var area=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+16));
                 if(area.Width>0){
                     var target=SnapTo(host.Data,zone,new Rect(Left,Top,Width,Height),area);
                     if(target.Left!=Left)Left=target.Left;
-                    if(target.Top!=Top)Top=target.Top;
+                    var above=host.Data.Zones.Where(z=>z!=zone&&Math.Abs(z.Left-Left)<=2&&z.Top<target.Top)
+                        .OrderByDescending(z=>z.Top).FirstOrDefault();
+                    if(above!=null){
+                        double gap=target.Top-above.Top-(above.Collapsed?host.Data.BarHeight:above.Height);
+                        if(gap>=-2&&gap<=24&&above.Left+above.Width-Left>=244)Width=above.Left+above.Width-Left;
+                    }
+                    if(target.Top!=Top&&(Math.Abs(target.Top-zone.Top)>0.5||Math.Abs(Top-zone.Top)>4))Top=target.Top;
                 }
             }
             SavePosition();
+            if(host.Data.Snap&&!AltHeld())host.FitStack(zone);
         }
     }
     internal sealed partial class Host {
+        internal static void AlignBelow(Layout data,Zone head){
+            double bottom=head.Top+(head.Collapsed?data.BarHeight:head.Height);
+            foreach(var z in data.Zones.OrderBy(t=>t.Top)){
+                if(z==head||z.Top<bottom-2||Math.Abs(z.Left-head.Left)>2)continue;
+                if(z.Top-bottom>24)break;
+                z.Width=head.Left+head.Width-z.Left;
+                if(z.Width<244){z.Left=head.Left;z.Width=head.Width;}
+                bottom=z.Top+(z.Collapsed?data.BarHeight:z.Height);
+            }
+        }
+        internal void FitStack(Zone head){
+            if(!Data.Zones.Any(z=>z!=head&&z.Top<head.Top&&Math.Abs(z.Left-head.Left)<=2))
+                AlignBelow(Data,head);
+            foreach(var item in windows)
+                if(item.Key!=head&&item.Value.Width!=item.Key.Width)item.Value.Width=item.Key.Width;
+            SyncLoose();Schedule();
+        }
         public void BarSize(int height){
             Data.BarHeight=Math.Max(32,Math.Min(60,height));
             var screens=Screens();

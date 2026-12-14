@@ -79,7 +79,7 @@ namespace Freeworker
             int cols = Math.Min(maxCols, (n + rows - 1) / rows);
             rows = Math.Min(maxRows, (n + cols - 1) / cols);
             double width = Math.Min(388, Math.Floor((w - gap * (cols - 1)) / cols));
-            double height = Math.Min(n == 1 ? 400 : 328, Math.Floor((h - gap * (rows - 1)) / rows));
+            double height = Math.Min(n == 1 ? 400 : 328, Math.Floor((h - 4 * (rows - 1)) / rows));
             for (int i = 0; i < n; i++)
             {
                 var z = layout.Zones[i];
@@ -87,7 +87,7 @@ namespace Freeworker
                 int cell = i % (cols * rows);
                 int overflow = i / (rows * cols);
                 z.Left = area.Right - margin - width - (cell / rows) * (width + gap) - 14 * (overflow % 5);
-                z.Top = area.Top + margin + (cell % rows) * (height + gap) + 14 * (overflow % 5);
+                z.Top = area.Top + margin + (cell % rows) * (height + 4) + 14 * (overflow % 5);
                 Clamp(z, new[] { area },layout.BarHeight);
             }
             return n > cols * rows;
@@ -128,7 +128,7 @@ namespace Freeworker
             var r = new Rect(z.Left, z.Top, z.Width, z.Collapsed ? bar : z.Height);
             Rect a = screens.OrderByDescending(s => { var i = Rect.Intersect(s,r); return i.IsEmpty ? 0 : i.Width*i.Height; }).First();
             z.Width = Math.Min(Math.Max(244, z.Width), a.Width);
-            z.Height = Math.Min(Math.Max(160, z.Height), a.Height);
+            z.Height = Math.Min(Math.Max(128, z.Height), a.Height);
             z.Left = Math.Max(a.Left, Math.Min(a.Right - z.Width, z.Left));
             z.Top = Math.Max(a.Top, Math.Min(a.Bottom - (z.Collapsed ? bar : z.Height), z.Top));
         }

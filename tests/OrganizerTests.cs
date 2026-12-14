@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -111,7 +111,7 @@ public static class OrganizerTests
         Check(left.Contains(Visible(z)) && z.Left == -400 && z.Top == left.Top, "secondary display, negative coordinates");
         z.Left = 1900; z.Top = 980; z.Width = 30; z.Height = 20;
         Organizer.Clamp(z, screens);
-        Check(main.Contains(Visible(z)) && z.Width >= 244 && z.Height >= 160, "minimum dimensions");
+        Check(main.Contains(Visible(z)) && z.Width >= 244 && z.Height >= 128, "minimum dimensions");
         z.Left = 9999; z.Top = 9999; z.Width = 8000; z.Height = 6000;
         Organizer.Clamp(z, screens);
         Check(Visible(z) == main, "lost screen and oversized zone fit primary");

@@ -22,12 +22,12 @@ namespace Freeworker
             }
             if (vertical < 0)
             {
-                result.Y = Math.Max(workArea.Top, Math.Min(start.Top + dy, start.Bottom - 160));
+                result.Y = Math.Max(workArea.Top, Math.Min(start.Top + dy, start.Bottom - 128));
                 result.Height = start.Bottom - result.Y;
             }
             else if (vertical > 0)
             {
-                double bottom = Math.Min(workArea.Bottom, Math.Max(start.Bottom + dy, start.Top + 160));
+                double bottom = Math.Min(workArea.Bottom, Math.Max(start.Bottom + dy, start.Top + 128));
                 result.Height = bottom - start.Top;
             }
             return result;

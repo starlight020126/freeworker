@@ -22,14 +22,14 @@ public static class ResizeTests
         {
             Rect r = ResizeBounds.Compute(start, area, x, y, dx, dy);
             Check(area.Contains(r), "Outside work area");
-            Check(r.Width >= Math.Min(244, area.Width) && r.Height >= Math.Min(160, area.Height),
+            Check(r.Width >= Math.Min(244, area.Width) && r.Height >= Math.Min(128, area.Height),
                   "Smaller than the available minimum");
             Check(x < 0 ? r.Right == start.Right : r.Left == start.Left, "Opposite horizontal edge moved");
             Check(y < 0 ? r.Bottom == start.Bottom : r.Top == start.Top, "Opposite vertical edge moved");
             double wMax = x < 0 ? start.Right - area.Left : area.Right - start.Left;
             double hMax = y < 0 ? start.Bottom - area.Top : area.Bottom - start.Top;
             double w = x == 0 ? start.Width : Math.Min(wMax, Math.Max(244, start.Width + x * dx));
-            double h = y == 0 ? start.Height : Math.Min(hMax, Math.Max(160, start.Height + y * dy));
+            double h = y == 0 ? start.Height : Math.Min(hMax, Math.Max(128, start.Height + y * dy));
             Check(r.Width == w && r.Height == h, "Unexpected size for handle " + x + "," + y);
         }
     }
@@ -50,7 +50,7 @@ public static class ResizeTests
             TestHandles(small, small);
             Check(ResizeBounds.Compute(start, area, -1, -1, 15, 24) == new Rect(415, 280, 365, 256),
                 "Top left inward movement");
-            Check(ResizeBounds.Compute(start, area, 1, -1, 3200, 2000) == new Rect(400, 376, 1520, 160),
+            Check(ResizeBounds.Compute(start, area, 1, -1, 3200, 2000) == new Rect(400, 408, 1520, 128),
                 "Independent edge limits");
             Check(ResizeBounds.Compute(start, area, 1, -1, 0, 0) == start, "Returning to drag origin");
             Console.WriteLine("freeworker resize tests: " + checks + " passed.");

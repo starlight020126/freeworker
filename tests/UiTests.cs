@@ -75,7 +75,7 @@ namespace Freeworker
                 Console.WriteLine("Bin full="+Shell.BinFull());
                 var sys=Data.Zones.Single(z=>z.CategoryId==5);
                 if(!HidingIcons||!sys.Paths.Contains(SystemItems.Bin)||!sys.Paths.Contains(SystemItems.Computer))throw new Exception("system item migration");
-                if(!Descendants<Border>(zw).Any(b=>b.CornerRadius.TopLeft==7))throw new Exception("new radius");
+                if(!Descendants<Border>(zw).Any(b=>b.CornerRadius.TopLeft==4))throw new Exception("new radius");
                 ToggleHidden();if(HidingIcons)throw new Exception("desktop not restored");
                 ToggleHidden();if(!HidingIcons)throw new Exception("desktop not hidden");
                 ToggleIcons();if(HidingIcons)throw new Exception("switch off");
@@ -170,6 +170,27 @@ namespace Freeworker
                 snapData.Zones.Add(new Zone{Left=100,Top=120,Width=350,Height=210});
                 var snapped=ZoneWindow.SnapTo(snapData,new Zone(),new Rect(466,124,300,200),testArea);
                 if(snapped.Left!=462||snapped.Top!=120)throw new Exception("snap");
+                var lower=new Rect(100,342,300,190);
+                var aligned=ZoneWindow.SnapTo(snapData,new Zone(),lower,testArea);
+                if(aligned.Top!=334)throw new Exception("stack gap");
+                var resized=ZoneWindow.AlignResize(snapData,new Zone(),lower,new Rect(100,334,346,190),testArea,1,0);
+                if(resized.Left!=100||resized.Right!=450)throw new Exception("right snap");
+                var fine=ZoneWindow.AlignResize(snapData,new Zone(),resized,new Rect(100,334,348,190),testArea,1,0);
+                if(fine.Width!=350)throw new Exception("return to aligned edge");
+                var stackLayout=new Layout();
+                stackLayout.Zones.Add(new Zone{Left=4.8,Top=7.2,Width=486.4,Height=258.4});
+                stackLayout.Zones.Insert(0,new Zone{Left=4.8,Top=450.4,Width=474,Height=160});
+                var mid=new Rect(4.8,277.6,312,168.8);
+                if(Math.Abs(ZoneWindow.MatchRight(stackLayout,new Zone(),mid,testArea)-486.4)>0.01)throw new Exception("match right");
+                var live=ZoneWindow.AlignResize(stackLayout,new Zone(),mid,new Rect(4.8,277.6,474,168.8),testArea,1,0);
+                if(live.Left!=mid.Left||Math.Abs(live.Width-486.4)>0.01)throw new Exception("live edge");
+                var stack=new Layout{BarHeight=33};
+                var topZ=new Zone{Left=4.8,Top=7.2,Width=405.6,Height=258.4};
+                stack.Zones.Add(new Zone{Left=4.8,Top=317.6,Width=540,Collapsed=true});
+                stack.Zones.Add(topZ);
+                stack.Zones.Add(new Zone{Left=4.8,Top=277.6,Width=474.4,Collapsed=true});
+                AlignBelow(stack,topZ);
+                if(stack.Zones.Any(z=>Math.Abs(z.Width-405.6)>0.01))throw new Exception("stack mismatch");
                 var drawn=DrawBounds(new Point(510,410),new Point(110,110),testArea);
                 if(drawn.Width!=400||drawn.Top!=110||!DrawBounds(new Point(1,1),new Point(4,5),testArea).IsEmpty)throw new Exception("draw");
                 for(int i=0;i<3;i++)Scenery.Save(i,Path.Combine(dest,Scenery.Names[i]+".png"));
@@ -197,7 +218,10 @@ namespace Freeworker
                 Data.FadeContents=true;ApplyGlass();zw.Glass.Transition(false,false);
                 if(zw.Glass.ContentAlpha!=0 || zw.Glass.BackgroundAlpha!=0 || zw.Glass.InputHitTest(new Point(9,54))==null)
                     throw new Exception("transparent hit surface");
-                zw.Glass.Transition(true,true);await Task.Delay(340);
+                zw.Glass.Transition(true,true);await Task.Delay(130);
+                zw.Tint();
+                if(zw.Glass.BackgroundAlpha<=0||zw.Glass.BackgroundAlpha>=.76)throw new Exception("fade midpoint");
+                await Task.Delay(260);
                 if(zw.Glass.ContentAlpha!=1||Math.Abs(zw.Glass.BackgroundAlpha-.76)>.01)throw new Exception("hover restoration");
                 zw.Glass.Transition(false,true);await Task.Delay(420);
                 if(zw.Glass.ContentAlpha!=0||zw.Glass.BackgroundAlpha!=0)throw new Exception("fade out");
@@ -205,7 +229,7 @@ namespace Freeworker
                 hub.Appearance=false;Console.WriteLine("OK wallpaper controls, opacity endpoints, hover, fade, hit testing");
                 hub.Settings=true;hub.Render();await Task.Delay(100);Capture("settings",hub);
                 hub.Settings=false;hub.Render();
-                VerifyGrips(zw,d);
+                bool savedSnap=Data.Snap;VerifyGrips(zw,d,Data);Data.Snap=savedSnap;
                 int baseSize=Data.IconSize;
                 var compact=CompactMenu(d,zw,false,zw.BeginTitleEdit,false);
                 if(compact.Items.OfType<MenuItem>().Count()!=4)throw new Exception("compact menu");
@@ -350,7 +374,7 @@ namespace Freeworker
             if(z.Title!=old ||new Rect(z.Left,z.Top,z.Width,z.Height)!=initialRect)throw new Exception("Rename changed geometry");
             Console.WriteLine("OK header double-click, draft, refresh, Chinese title, cancellation, commit and storage");
         }
-        static void VerifyGrips(ZoneWindow w,Zone z)
+        static void VerifyGrips(ZoneWindow w,Zone z,Layout layout)
         {
             var prior=new Rect(z.Left,z.Top,z.Width,z.Height);
             var actual=w.Pointer;
@@ -359,6 +383,20 @@ namespace Freeworker
             var screen=Screens()[0];
             var anchor=new Rect(screen.Left+88,screen.Top+85,365,245);
             var controls=Descendants<Thumb>(w).Where(g=>g.Tag is Vector).ToList();
+            layout.Snap=true;
+            var neighbor=new Zone{Left=anchor.Left,Top=anchor.Top-layout.BarHeight-10,Width=400,Height=128,Collapsed=true};
+            var below=new Zone{Left=anchor.Left,Top=anchor.Bottom+4,Width=396,Height=128};
+            layout.Zones.Insert(0,below);
+            layout.Zones.Insert(0,neighbor);
+            z.Left=anchor.Left;z.Top=anchor.Top;z.Width=365;z.Height=245;w.ApplyPosition();w.UpdateLayout();
+            var rightGrip=controls.First(t=>(Vector)t.Tag==new Vector(1,0));
+            rightGrip.RaiseEvent(new DragStartedEventArgs(0,0){RoutedEvent=Thumb.DragStartedEvent});
+            cursor.X+=(int)(31*PresentationSource.FromVisual(w).CompositionTarget.TransformToDevice.M11);
+            rightGrip.RaiseEvent(new DragDeltaEventArgs(31,0){RoutedEvent=Thumb.DragDeltaEvent});
+            if(w.Width!=400||w.Left!=anchor.Left)throw new Exception("live right grip");
+            rightGrip.RaiseEvent(new DragCompletedEventArgs(31,0,false){RoutedEvent=Thumb.DragCompletedEvent});
+            if(z.Width!=400||z.Left!=anchor.Left)throw new Exception("saved right grip");
+            layout.Zones.Remove(neighbor);layout.Zones.Remove(below);layout.Snap=false;
             if(controls.Count!=8)throw new Exception("eight handles");
             foreach(var g in controls)
             {

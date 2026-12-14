@@ -118,6 +118,13 @@ namespace Freeworker
             menu.Items.Add(Ui.Item("重命名分区",()=>Dispatcher.BeginInvoke(edit)));
             var view=Ui.Item("视图",null);
             view.Items.Add(SizeMenu(z));
+            if(!Data.Locked&&Data.Zones.Any(a=>a.Top<z.Top)){
+                view.Items.Add(Ui.Item("与上方右边对齐",()=>{
+                    var area=Screens().FirstOrDefault(a=>a.Contains(z.Left+z.Width/2,z.Top+12));
+                    z.Width=ZoneWindow.MatchRight(Data,z,new Rect(z.Left,z.Top,z.Width,z.Height),area);
+                    Update(true);
+                }));
+            }
             view.Items.Add(Ui.Item("分区颜色…",()=>Rename(z)));
             view.Items.Add(Ui.Item(z.Collapsed?"展开":"收起",()=>Fold(z)));
             menu.Items.Add(view);
