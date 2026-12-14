@@ -6,8 +6,8 @@ using System.Windows;
 [assembly:AssemblyTitle("freeworker")]
 [assembly:AssemblyDescription("桌面分区与文件夹整理")]
 [assembly:AssemblyProduct("freeworker")]
-[assembly:AssemblyVersion("1.8.5.0")]
-[assembly:AssemblyFileVersion("1.8.5.0")]
+[assembly:AssemblyVersion("1.9.0.0")]
+[assembly:AssemblyFileVersion("1.9.0.0")]
 namespace Freeworker
 {
     internal static class Program
@@ -20,18 +20,21 @@ namespace Freeworker
             try
             {
                 bool first;
+                Upgrade pending;int result;
                 using(var mutex=new Mutex(true,@"Local\freeworker-54b99466a2d9",out first))
                 using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\freeworker-show-54b99466a2d9"))
                 {
                     if(!first){signal.Set();return 0;}
                     var app=new Host(root,signal);
-                    try{return app.Run();}
+                    try{result=app.Run();pending=app.PendingUpgrade;}
                     finally
                     {
                         if(app.HidingIcons)app.RestoreIcons(true);
                         mutex.ReleaseMutex();
                     }
                 }
+                if(pending!=null)pending.Install(Assembly.GetExecutingAssembly().Location);
+                return result;
             }
             catch(Exception error)
             {

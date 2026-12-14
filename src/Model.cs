@@ -124,6 +124,8 @@ namespace Freeworker
         public int IconSize = 40;
         public bool AutoSort = true;
         public bool GroupNew=false;
+        public bool AutoCheck=true;
+        public string CheckedDay,SkipRelease;
         public bool OnlyZones = true;
         public List<string> Excluded = new List<string>();
         public List<string> Managed = new List<string>();

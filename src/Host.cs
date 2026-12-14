@@ -79,6 +79,12 @@ namespace Freeworker
             if(initial || !args.Args.Contains("--background"))ShowHub();
             if(warning!=null)Info(warning);
             syncTimer.Start();Scan();
+#if !TESTING
+            if(args.Args.Length==3&&args.Args[1]=="--update-ready"&&args.Args[2].StartsWith(@"Local\freeworker-ready-")){
+                try{using(var ready=EventWaitHandle.OpenExisting(args.Args[2]))ready.Set();}catch(WaitHandleCannotBeOpenedException){}
+            }
+            CheckVersion(false);
+#endif
         }
         public static Rect[] Screens()
         {
@@ -118,6 +124,7 @@ namespace Freeworker
             menu.Items.Add("刷新分区",null,delegate{Refresh();});
             var restore=menu.Items.Add("同时显示 Windows 原图标",null,delegate{Data.OnlyZones=false;Update(true);});
             menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("检查更新…",null,delegate{CheckVersion(true);});
             menu.Items.Add("退出 freeworker",null,delegate{Quit();});
             menu.Opening+=delegate{
                 visible.Text=Data.Hidden?"显示所有分区":Data.OnlyZones?"切回原桌面":"隐藏所有分区";

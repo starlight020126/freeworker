@@ -72,7 +72,7 @@ namespace Freeworker
                 var status=Ui.Row(Ui.Text(app.Hotkey?"Ctrl + Alt + Q":"托盘双击",12,Ui.Muted).Margin(9,0,0,0),Ui.Text(app.Hotkey?"切换显示":"打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.8.5   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.9.0   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
             shell.Children.Add(Settings?Preferences():Appearance?StylePage():Dashboard());
@@ -258,6 +258,9 @@ namespace Freeworker
             list.Children.Add(Setting("桌面框选新建","只显示分区时，在桌面空白处按住左键拖动。",Switch(app.Data.DrawZone,delegate{app.Data.DrawZone=!app.Data.DrawZone;app.Schedule();Render();},"桌面框选新建")));
             list.Children.Add(Setting("登录时启动","登录 Windows 后在后台恢复桌面分区。",
                 Switch(app.AutoStart,app.StartWithWindows,"登录时启动")));
+            list.Children.Add(Setting("自动检查更新","每天首次启动时查询 GitHub，确认后才下载。",
+                Switch(app.Data.AutoCheck,delegate{app.Data.AutoCheck=!app.Data.AutoCheck;app.Schedule();Render();},"自动检查更新")));
+            list.Children.Add(Setting("freeworker "+Upgrade.Current.ToString(3),"手动检查也会显示已跳过的版本。",Ui.Btn("检查更新",()=>app.CheckVersion(true))));
             list.Children.Add(Ui.Text("布局与数据",16,Ui.Ink,true).Margin(2,15,0,12));
             list.Children.Add(Setting("重新收录已移除的项目","让仍在桌面上的已移除项目再次参与自动归类。",
                 Ui.Btn("恢复收录  ("+app.Data.Excluded.Count+")",app.ResetExcluded,Ui.Pale,Ui.Accent,"#DFDEFF")));
