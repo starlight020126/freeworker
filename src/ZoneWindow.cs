@@ -84,7 +84,7 @@ namespace Freeworker
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(editingTitle)return;
                 host.ChoiceKeys(zone,e);if(e.Handled)return;
-                if(e.Key==Key.F2){BeginTitleEdit();e.Handled=true;}
+                if(e.Key==Key.F2&&!tiles.IsKeyboardFocusWithin){BeginTitleEdit();e.Handled=true;}
                 if(e.Key==Key.F5){host.Refresh();e.Handled=true;}
                 if(e.Key==Key.PageDown && pages>1){Turn(1);e.Handled=true;}
                 if(e.Key==Key.PageUp && pages>1){Turn(-1);e.Handled=true;}
@@ -102,7 +102,7 @@ namespace Freeworker
         internal void HoverTick(bool inside){
             hoverTimer.Stop();
             if(!IsVisible||!zone.Collapsed)return;
-            if(editingTitle||Changing||menuActive||dragActive||IsMouseCaptureWithin){
+            if(host.EditingFile!=null||editingTitle||Changing||menuActive||dragActive||IsMouseCaptureWithin){
                 if(peeking||inside)HoverDelay(220);
                 return;
             }
@@ -407,7 +407,7 @@ namespace Freeworker
             System.Windows.Automation.AutomationProperties.SetName(icon,DesktopScan.Label(path));
             // WPF normally scrolls a partially visible tile into view on focus, moving it between clicks.
             icon.RequestBringIntoView+=delegate(object s,RequestBringIntoViewEventArgs e){if(pointerFocus)e.Handled=true;};
-            host.WireChoice(zone,icon,path,()=>FocusTile(icon),()=>OpenTile(path));
+            host.WireChoice(zone,icon,name,path,()=>FocusTile(icon),()=>OpenTile(path));
             if(path==SystemItems.Bin){
                 icon.DragOver+=delegate{icon.Background=Ui.B("#A0AF3434");};
                 icon.DragLeave+=delegate{host.PaintChoice(zone,icon);};

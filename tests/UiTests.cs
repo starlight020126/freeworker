@@ -278,7 +278,44 @@ namespace Freeworker
                 if(!BoxSelect(new Rect(cell.Left+1,cell.Top+1,10,10))||!chosen.Contains(download))throw new Exception("box hit");
                 if(BoxSelect(Rect.Empty)||chosen.Count!=0)throw new Exception("box miss");
                 Pin(pin,new[]{download});if(loose.ContainsKey(download)||!pin.Paths.Contains(download))throw new Exception("loose pin");
-                pin.Remove(download);File.Delete(download);Scan();await Await(()=>!scanning,"removed download");
+                await Task.Delay(400);
+                var newFile=Path.Combine(desk,"新名称.zip");
+                var tileForName=(Border)Descendants<Border>(windows[pin]).First(b=>download.Equals(b.Tag));
+                var labelForName=Descendants<TextBlock>(tileForName).First(t=>t.Text==DesktopScan.Label(download));
+                windows[pin].Activate();windows[pin].UpdateLayout();
+                TestClick(labelForName,2,false);
+                tileForName.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
+                await Task.Delay(140);
+                var renameBox=System.Windows.Input.Keyboard.FocusedElement as TextBox;
+                if(EditingFile!=tileForName||renameBox==null)throw new Exception("rename popup focus "+(EditingFile==tileForName)+" "+System.Windows.Input.Keyboard.FocusedElement);
+                renameBox.Text="新名称";
+                renameBox.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(renameBox),Environment.TickCount,System.Windows.Input.Key.Enter){RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent});
+                await Await(()=>File.Exists(newFile)&&pin.Paths.Contains(newFile),"rename in zone");
+                RenameFile(newFile,"新下载");
+                var link=Path.Combine(Path.GetDirectoryName(desk),"demo.lnk");File.WriteAllText(link,"dummy");
+                var renamedLink=MoveName(link,"示例");
+                if(!renamedLink.EndsWith("示例.lnk"))throw new Exception("shortcut");
+                File.WriteAllText(link,"original");
+                try{MoveName(renamedLink,"demo");throw new Exception("overwrite");}catch(IOException){}
+                if(File.ReadAllText(link)!="original")throw new Exception("collision");
+                var targetDir=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(desk),"收件目录")).FullName;
+                Pin(pin,new[]{targetDir,renamedLink});
+                await Task.Delay(300);
+                var folderTile=Descendants<Border>(windows[pin]).First(b=>targetDir.Equals(b.Tag));
+                var batchField=typeof(PinDrop).GetField("batch",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
+                var sources=new[]{download,renamedLink};
+                var ctor=typeof(DragEventArgs).GetConstructors(System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).First();
+                var drop=(DragEventArgs)ctor.Invoke(new object[]{PinDrop.Payload(sources),DragDropKeyStates.None,DragDropEffects.Copy,folderTile,new Point(10,10)});
+                drop.RoutedEvent=DragDrop.PreviewDropEvent;
+                batchField.SetValue(null,sources);
+                try{folderTile.RaiseEvent(drop);}finally{batchField.SetValue(null,null);}
+                if(!drop.Handled)throw new Exception("folder drop ignored");
+                await Await(()=>!File.Exists(download)&&!File.Exists(renamedLink)&&!pin.Paths.Contains(download)&&!pin.Paths.Contains(renamedLink),"same zone move");
+                if(File.ReadAllText(Path.Combine(targetDir,"新下载.zip"))!="test"||!File.Exists(Path.Combine(targetDir,"示例.lnk")))throw new Exception("folder contents");
+                TransferItems(new[]{link},targetDir,true,IntPtr.Zero);
+                if(!File.Exists(link)||!File.Exists(Path.Combine(targetDir,"demo.lnk")))throw new Exception("copy");
+                try{TransferItems(new[]{targetDir},targetDir,false,IntPtr.Zero);throw new Exception("recursive move");}catch(IOException){}
+                pin.Remove(targetDir);Scan();await Await(()=>!scanning,"removed download");
                 if(!SendFilesToBin(new[]{path},hwnd,true)||!File.Exists(path))throw new Exception("shell queue");
                 Console.WriteLine("OK queued test file without executing operation");
                 if(CanRecycle(SystemItems.Bin)||CanRecycle(desk)||!CanRecycle(path))throw new Exception("recycle validation");

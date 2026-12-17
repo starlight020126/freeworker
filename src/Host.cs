@@ -195,11 +195,11 @@ namespace Freeworker
             if(!scanning)
             {
                 scanning=true;
-                var snapshot=Data;
+                var snapshot=Data;int revision=renameRevision;
                 Task.Run(ScanDesktop).ContinueWith(task=>{
                     Dispatcher.BeginInvoke(new Action(delegate{
                         scanning=false;
-                        if(Quitting || snapshot!=Data)return;
+                        if(Quitting || snapshot!=Data||revision!=renameRevision)return;
                         if(task.IsFaulted){Debug.WriteLine(task.Exception);return;}
                         if(task.Result!=null)MergeDesktop(task.Result);
                     }));
@@ -227,11 +227,11 @@ namespace Freeworker
         void ReadFolder(Zone z)
         {
             if(!reading.Add(z))return;
-            string path=z.Folder;
+            string path=z.Folder;int revision=renameRevision;
             Task.Run(()=>DesktopScan.TryRead(path)).ContinueWith(task=>{
                 Dispatcher.BeginInvoke(new Action(delegate{
                     reading.Remove(z);
-                    if(Quitting || !Data.Zones.Contains(z) || path!=z.Folder)return;
+                    if(Quitting || !Data.Zones.Contains(z) || path!=z.Folder||revision!=renameRevision)return;
                     bool unavailable=task.IsFaulted || task.Result==null;
                     var items=unavailable?Items(z):task.Result;
                     if(mirrors.ContainsKey(z) && unavailable==offline.Contains(z) && items.SequenceEqual(mirrors[z]))return;

@@ -9,7 +9,7 @@ namespace Freeworker{
             void Advise();void Unadvise();void SetOperationFlags(uint flags);
             void SetProgressMessage();void SetProgressDialog();void SetProperties();void SetOwnerWindow(IntPtr owner);
             void ApplyPropertiesToItem();void ApplyPropertiesToItems();void RenameItem();void RenameItems();
-            void MoveItem();void MoveItems();void CopyItem();void CopyItems();
+            void MoveItem(IntPtr item,IntPtr folder,[MarshalAs(UnmanagedType.LPWStr)]string name,IntPtr sink);void MoveItems();void CopyItem(IntPtr item,IntPtr folder,[MarshalAs(UnmanagedType.LPWStr)]string name,IntPtr sink);void CopyItems();
             void DeleteItem(IntPtr item,IntPtr sink);void DeleteItems();void NewItem();
             void PerformOperations();void GetAnyOperationsAborted([MarshalAs(UnmanagedType.Bool)]out bool aborted);
         }

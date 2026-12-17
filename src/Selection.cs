@@ -63,22 +63,37 @@ namespace Freeworker {
             try{PinDrop.Begin(tile,files);}finally{tile.QueryContinueDrag-=check;}
             if(unpack){ClearChoices();Organizer.Unpin(Data,z,files);Update(true);}
         }
-        internal void WireChoice(Zone z,Border tile,string path,Action focus,Action open){
+        internal void WireChoice(Zone z,Border tile,TextBlock label,string path,Action focus,Action open){
             tile.Tag=path;PaintChoice(z,tile);
+            if(!SystemItems.Is(path)&&System.IO.Directory.Exists(path))WireFolder(z,tile,path);
             tile.MouseEnter+=delegate{PaintChoice(z,tile);};
             tile.MouseLeave+=delegate{PaintChoice(z,tile);};
-            Point? start=null;bool defer=false;
+            Point? start=null;bool defer=false,rename=false;
+            tile.KeyDown+=delegate(object sender,KeyEventArgs e){
+                if(e.Key==Key.F2){e.Handled=true;if(scope==z&&chosen.Count==1&&chosen.Contains(path))EditName(tile,label,path);}
+            };
             tile.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
                 e.Handled=true;focus();start=null;
                 var mods=Keyboard.Modifiers;
+                bool onName=e.OriginalSource==label&&!SystemItems.Is(path);
+#if TESTING
+                Console.WriteLine("clicked "+e.OriginalSource+" "+onName+" "+tile.IsLoaded+" "+e.ClickCount);
+#endif
+                rename=onName&&mods==ModifierKeys.None&&scope==z&&chosen.Count==1&&chosen.Contains(path);
                 defer=mods==ModifierKeys.None&&scope==z&&chosen.Count>1&&chosen.Contains(path)&&e.ClickCount==1;
                 if(!defer)Choose(z,path,mods);
-                if(e.ClickCount==2&&mods==ModifierKeys.None){open();return;}
+                if(e.ClickCount==2&&mods==ModifierKeys.None){
+                    if(onName)Dispatcher.BeginInvoke(new Action(()=>{if(tile.IsLoaded)EditName(tile,label,path);}));
+                    else open();
+                    return;
+                }
                 if(chosen.Contains(path)&&tile.CaptureMouse())start=e.GetPosition(tile);
             };
             tile.MouseLeftButtonUp+=delegate{
                 if(start.HasValue&&defer)Choose(z,path,ModifierKeys.None);
+                bool edit=rename&&start.HasValue;
                 start=null;tile.ReleaseMouseCapture();
+                if(edit)EditName(tile,label,path);
             };
             tile.LostMouseCapture+=delegate{start=null;};
             tile.MouseMove+=delegate(object sender,MouseEventArgs e){

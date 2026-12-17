@@ -36,7 +36,7 @@ namespace Freeworker{
                     name.TextWrapping=TextWrapping.Wrap;name.TextAlignment=TextAlignment.Center;name.Height=34;
                     name.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=3,ShadowDepth=1,Opacity=1};
                     var tile=Ui.Box(Ui.Col(img,name),"#01000000",5);tile.ToolTip=file;tile.Focusable=true;
-                    WireChoice(null,tile,file,()=>tile.Focus(),()=>Open(file,false));
+                    WireChoice(null,tile,name,file,()=>tile.Focus(),()=>Open(file,false));
                     win.PreviewKeyDown+=delegate(object s,KeyEventArgs e){ChoiceKeys(null,e);};
                     tile.MouseRightButtonUp+=delegate{FileMenu(null,file,tile,true);};
                     tile.KeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Enter)Open(file,false);};

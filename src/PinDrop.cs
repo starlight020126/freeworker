@@ -8,6 +8,7 @@ namespace Freeworker
     internal static class PinDrop
     {
         static string[] batch;
+        internal static string[] Selection {get{return batch;}}
         internal static bool Internal {get{return batch!=null;}}
         internal static DataObject Payload(string[] files){
             var data=new DataObject("freeworker.path","pin");
