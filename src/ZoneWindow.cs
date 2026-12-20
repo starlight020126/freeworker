@@ -419,7 +419,7 @@ namespace Freeworker
             icon.KeyDown+=delegate(object s,KeyEventArgs e){
                 if(e.Key==Key.Enter){e.Handled=true;host.Open(path,false);}
                 if(e.Key==Key.Apps || (e.Key==Key.F10 && Keyboard.Modifiers==ModifierKeys.Shift)){e.Handled=true;TileMenu(path,icon,false);}
-                if(e.Key==Key.Delete && !Organizer.Mirror(zone)){e.Handled=true;host.Unpin(zone,path);}
+
             };
             return icon;
         }

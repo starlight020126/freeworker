@@ -151,6 +151,16 @@ namespace Freeworker
                 var payload=PinDrop.Payload(exportFiles);
                 if(!((string[])payload.GetData(DataFormats.FileDrop,false)).SequenceEqual(exportFiles))throw new Exception("FileDrop");
                 if(PinDrop.Payload(new[]{SystemItems.Bin}).GetDataPresent(DataFormats.FileDrop,false))throw new Exception("virtual export");
+                string[] requested=null;
+                CheckDelete=files=>requested=files;
+                Action<FrameworkElement> pressDelete=element=>element.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(element),Environment.TickCount,System.Windows.Input.Key.Delete){RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent});
+                zw.Activate();zw.FocusTile(firstTile);
+                Choose(d,d.Paths[0],System.Windows.Input.ModifierKeys.None);
+                Choose(d,d.Paths[1],System.Windows.Input.ModifierKeys.Control);
+                pressDelete(firstTile);
+                if(requested==null||!requested.SequenceEqual(d.Paths.Take(2)))throw new Exception("zone Delete");
+                ClearChoices();requested=null;pressDelete(firstTile);
+                if(requested!=null)throw new Exception("empty Delete");
                 int opened=0;zw.OpenOverride=p=>{if(p==d.Paths[0])opened++;};
                 TestClick(firstTile,1,true);TestClick(firstTile,1,false);firstTile.ReleaseMouseCapture();
                 if(opened!=0 || d.Collapsed)throw new Exception("single click action");
@@ -276,6 +286,9 @@ namespace Freeworker
                 prior=new string[0];
                 var cell=loose[download];
                 if(!BoxSelect(new Rect(cell.Left+1,cell.Top+1,10,10))||!chosen.Contains(download))throw new Exception("box hit");
+                await Task.Delay(150);FocusLooseSelection();await Task.Delay(60);pressDelete((Border)cell.Content);
+                if(requested==null||!requested.SequenceEqual(new[]{download}))throw new Exception("box Delete "+cell.IsActive+" "+System.Windows.Input.Keyboard.FocusedElement+" "+chosen.Count);
+                CheckDelete=null;Console.WriteLine("OK Delete selection, empty selection and loose marquee");
                 if(BoxSelect(Rect.Empty)||chosen.Count!=0)throw new Exception("box miss");
                 Pin(pin,new[]{download});if(loose.ContainsKey(download)||!pin.Paths.Contains(download))throw new Exception("loose pin");
                 await Task.Delay(400);
@@ -316,9 +329,9 @@ namespace Freeworker
                 if(!File.Exists(link)||!File.Exists(Path.Combine(targetDir,"demo.lnk")))throw new Exception("copy");
                 try{TransferItems(new[]{targetDir},targetDir,false,IntPtr.Zero);throw new Exception("recursive move");}catch(IOException){}
                 pin.Remove(targetDir);Scan();await Await(()=>!scanning,"removed download");
-                if(!SendFilesToBin(new[]{path},hwnd,true)||!File.Exists(path))throw new Exception("shell queue");
+                if(!SendFilesToBin(new[]{path,targetDir},hwnd,true)||!File.Exists(path))throw new Exception("shell queue");
                 Console.WriteLine("OK queued test file without executing operation");
-                if(CanRecycle(SystemItems.Bin)||CanRecycle(desk)||!CanRecycle(path))throw new Exception("recycle validation");
+                if(CanRecycle(SystemItems.Bin)||!CanRecycle(desk)||!CanRecycle(path))throw new Exception("recycle validation");
                 File.WriteAllText(Path.Combine(desk,"长标题与中文.txt"),"ok");Scan();
                 if(d.Paths.Count!=3)throw new Exception("auto disabled");
                 ToggleAuto();await Await(()=>d.Paths.Count==4,"auto enabled");

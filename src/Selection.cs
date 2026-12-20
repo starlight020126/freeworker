@@ -43,7 +43,25 @@ namespace Freeworker {
             if(!ctrl||shift||!chosen.Remove(path))chosen.Add(path);
             anchor=path;PaintChoices();
         }
+#if TESTING
+        internal Action<string[]> CheckDelete {get;set;}
+#endif
         internal void ChoiceKeys(Zone z,KeyEventArgs e){
+            if(e.Key==Key.Delete){
+                if(EditingFile!=null||e.OriginalSource is TextBox)return;
+                e.Handled=true;
+                if(e.IsRepeat||Keyboard.Modifiers!=ModifierKeys.None||scope!=z||chosen.Count==0||PinDrop.Internal||origin.HasValue)return;
+                var tile=Keyboard.FocusedElement as Border;
+                if(tile==null||!tile.IsVisible||!(tile.Tag is string)||!chosen.Contains((string)tile.Tag))return;
+                var paths=OrderFor(z).Where(chosen.Contains).Distinct(Organizer.Paths).ToArray();
+                if(paths.Length==0)return;
+                if(paths.Any(SystemItems.Is)){Info("选中项包含系统图标，请先取消选中系统图标。");return;}
+#if TESTING
+                if(CheckDelete!=null){CheckDelete(paths);return;}
+#endif
+                Recycle(paths);
+                return;
+            }
             if(e.Key==Key.Escape){ClearChoices();e.Handled=true;}
             if(e.Key==Key.A&&Keyboard.Modifiers==ModifierKeys.Control){
                 var all=OrderFor(z);scope=z;anchor=all.FirstOrDefault();

@@ -224,8 +224,18 @@ namespace Freeworker {
                 ((TextBlock)((Border)outline.Content).Child).Text=manual?Math.Round(rect.Width)+" × "+Math.Round(rect.Height):"";
                 if(!outline.IsVisible)outline.Show();return;
             }
+            bool focusSelection=!manual&&scope==null&&chosen.Count>0;
             CancelDraw();
+            if(focusSelection)FocusLooseSelection();
             if(create&&!rect.IsEmpty)OfferDraw(rect);
+        }
+        void FocusLooseSelection(){
+            var first=OrderFor(null).FirstOrDefault(chosen.Contains);
+            if(first==null)return;
+            var win=loose[first];
+            if(!win.IsVisible)return;
+            win.Activate();
+            ((Border)win.Content).Focus();
         }
         void OfferDraw(Rect rect){
             CancelDraw();

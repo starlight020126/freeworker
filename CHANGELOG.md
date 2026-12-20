@@ -1,5 +1,13 @@
 # freeworker 版本记录
 
+## [1.9.3](https://github.com/starlight020126/freeworker/releases/tag/v1.9.3)
+
+**Delete 的行为已改变。** 在 freeworker 中选中项目后按 Delete 会请求 Windows 将原文件送入回收站。系统可能不再询问。删除快捷方式仅回收快捷方式本身。
+
+- 支持分区内单选、多选，以及桌面散放图标的框选。
+- 支持本地固定磁盘上的普通文件、文件夹和快捷方式。选中项包含系统图标时不会执行删除。
+- 编辑名称时保留文本删除功能。freeworker 不提供 Shift+Delete 永久删除。
+
 ## [1.9.2](https://github.com/starlight020126/freeworker/releases/tag/v1.9.2)
 
 - 同一分区或跨分区拖到实际文件夹图标上，松手会移动原文件。支持多选。开始拖动后按住 Ctrl 再松手可复制。快捷方式只移动或复制快捷方式本身。

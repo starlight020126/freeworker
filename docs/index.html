@@ -7,7 +7,7 @@
 <nav><a class="brand" href="./"><img src="fw.ico" alt="">freeworker</a><a class="guide" href="#start">使用方法</a><a href="#faq">常见问题</a><a href="https://github.com/starlight020126/freeworker">GitHub ↗</a></nav>
 <main><section class="hero"><div><div class="tag">WINDOWS　/　免费 · MIT 开源</div><h1>文件随手可取，<br>壁纸留在眼前。</h1><p>在桌面画个框，把常用文件拖进去。<br>鼠标移近时展开，离开后自动收起。</p>
 <a class="download" href="https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe">下载 Windows 版 <span>↓</span></a>
-<div><small>v1.9.2 · 免安装 EXE · 需 .NET Framework 4.8</small></div><div class="links"><small>程序未签名 · <a href="https://github.com/starlight020126/freeworker/releases/latest">查看版本、ZIP 和校验值</a></small></div></div>
+<div><small>v1.9.3 · 免安装 EXE · 需 .NET Framework 4.8</small></div><div class="links"><small>程序未签名 · <a href="https://github.com/starlight020126/freeworker/releases/latest">查看版本、ZIP 和校验值</a></small></div></div>
 <div><div class="scene"><button class="demo" aria-expanded="false" aria-label="展开或收起文档分区"><span>文档</span><img src="images/hover.png" alt="文档分区中的四个示例文件"></button><div class="hint">交互演示　/　悬停或轻点上方「文档」试试</div></div>
 <div class="swatches" aria-label="切换示例壁纸"><button aria-pressed="true">暮色群峰</button><button aria-pressed="false">月照松海</button><button aria-pressed="false">晨雾沙丘</button></div></div></section>
 <section id="start"><h2>从一块空白开始</h2><div class="grid">
@@ -21,7 +21,7 @@
 <details><summary>会移动或删除文件吗？</summary><p>普通分区保存文件引用。拖到回收站或在系统右键菜单中删除会作用于原文件，Windows 可能不弹出确认。</p></details>
 <details><summary>支持哪些系统和动态壁纸？</summary><p>已在 Windows 10 22H2 测试。Windows 11 和 Wallpaper Engine 尚未完整联测。透明区域仍接收鼠标操作，可用快捷键暂时隐藏分区。</p></details>
 <details><summary>如何更新或卸载？</summary><p>1.8.5 及更早版本请先从托盘退出，再手动替换 EXE。1.9.0 起每天首次启动时检查更新，确认后才下载。可在偏好设置中关闭，或从托盘手动检查。卸载时先关闭「登录时启动」，退出后删除 EXE。布局保存在 %LOCALAPPDATA%\freeworker。<a href="https://github.com/starlight020126/freeworker/blob/main/使用说明.txt">完整说明</a></p></details>
-</section><section><h2>一次拖走多个文件</h2><p>在分区里按住 Ctrl 逐个点选，或按住 Shift 选择一段。选好后，拖进另一个分区，或拖到支持文件拖放的聊天窗口。按 Esc 取消选择。</p><p>拖到文件夹图标上会移动原文件，拖动后按住 Ctrl 松手可复制。双击名称可改名，双击图案可打开。</p></section></main><footer><span>freeworker · starlight020126</span><a href="https://github.com/starlight020126/freeworker/releases">版本记录</a><a href="https://github.com/starlight020126/freeworker/issues">反馈问题</a><a href="https://github.com/starlight020126/freeworker/blob/main/LICENSE">MIT 许可</a></footer>
+</section><section><h2>一次拖走多个文件</h2><p>在分区里按住 Ctrl 逐个点选，或按住 Shift 选择一段。选好后，拖进另一个分区，或拖到支持文件拖放的聊天窗口。按 Esc 取消选择。按 Delete 会将选中的原文件送入 Windows 回收站，系统可能不再询问。</p><p>拖到文件夹图标上会移动原文件，拖动后按住 Ctrl 松手可复制。双击名称可改名，双击图案可打开。</p></section></main><footer><span>freeworker · starlight020126</span><a href="https://github.com/starlight020126/freeworker/releases">版本记录</a><a href="https://github.com/starlight020126/freeworker/issues">反馈问题</a><a href="https://github.com/starlight020126/freeworker/blob/main/LICENSE">MIT 许可</a></footer>
 <script>
 const demo=document.querySelector('.demo'),scene=document.querySelector('.scene'),buttons=document.querySelectorAll('.swatches button');
 function show(on){demo.classList.toggle('open',on);demo.setAttribute('aria-expanded',on)}
