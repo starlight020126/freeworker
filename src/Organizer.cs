@@ -12,7 +12,7 @@ namespace Freeworker
         internal static bool Mirror(Zone z) { return !String.IsNullOrWhiteSpace(z.Folder); }
         internal static bool Sync(Layout layout, IList<string> desktop,bool add=true)
         {
-            if (!layout.AutoSort || desktop == null) return false;
+            if (desktop == null || (!layout.AutoSort && layout.Rules.Count==0)) return false;
             var current = new HashSet<string>(desktop, Paths);
             var managed = new HashSet<string>(layout.Managed, Paths);
             var skipped = new HashSet<string>(layout.Excluded, Paths);
@@ -20,11 +20,18 @@ namespace Freeworker
             bool changed = false;
             foreach (var zone in layout.Zones.Where(z => !Mirror(z)))
             {
-                if (zone.Paths.RemoveAll(p => managed.Contains(p) && !current.Contains(p)) > 0) changed = true;
+                if (layout.AutoSort && zone.Paths.RemoveAll(p => managed.Contains(p) && !current.Contains(p)) > 0) changed = true;
                 known.UnionWith(zone.Paths);
             }
-            if (layout.Managed.RemoveAll(p => !current.Contains(p) || !known.Contains(p)) > 0) changed = true;
-            if(!add)return changed;
+            if (layout.AutoSort && layout.Managed.RemoveAll(p => !current.Contains(p) || !known.Contains(p)) > 0) changed = true;
+            foreach(var file in desktop.Where(p=>!skipped.Contains(p)&&!known.Contains(p)&&!SystemItems.Is(p)).Distinct(Paths).ToArray()){
+                string id;
+                if(!layout.Rules.TryGetValue(System.IO.Path.GetExtension(file).ToLowerInvariant(),out id))continue;
+                var target=layout.Zones.FirstOrDefault(z=>z.Id==id&&!Mirror(z));
+                if(target==null||System.IO.Directory.Exists(file))continue;
+                target.Add(new[]{file});known.Add(file);layout.Managed.Add(file);changed=true;
+            }
+            if(!add||!layout.AutoSort)return changed;
             var groups = desktop.Where(p => !skipped.Contains(p) && !known.Contains(p))
                 .Distinct(Paths).GroupBy(DesktopScan.Category).OrderBy(g => g.Key);
             foreach (var group in groups)

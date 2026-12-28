@@ -23,6 +23,11 @@ namespace Freeworker
         static Process guard;
         static IntPtr Find()
         {
+#if TESTING
+            long simulated;
+            if(long.TryParse(Environment.GetEnvironmentVariable("FW_TEST_SURFACE"),out simulated))return new IntPtr(simulated);
+            return IntPtr.Zero;
+#else
             IntPtr shell=GetShellWindow();uint pid,actual;
             if(shell==IntPtr.Zero||GetWindowThreadProcessId(shell,out pid)==0)return IntPtr.Zero;
             IntPtr worker=IntPtr.Zero;
@@ -35,6 +40,7 @@ namespace Freeworker
                 worker=FindWindowEx(IntPtr.Zero,worker,"WorkerW",null);
             }while(worker!=IntPtr.Zero);
             return IntPtr.Zero;
+#endif
         }
         static bool Change(IntPtr w,bool show)
         {
@@ -45,12 +51,17 @@ namespace Freeworker
         static bool Restore(IntPtr w,IntPtr id)
         {
             if(w==IntPtr.Zero||GetProp(w,Key)!=id)return true;
-            if(!IsWindowVisible(w)&&Shell.DesktopIconsVisible()!=false&&!Change(w,true))return false;
+#if TESTING
+            bool restore=true;
+#else
+            bool restore=Shell.DesktopIconsVisible()!=false;
+#endif
+            if(restore&&!IsWindowVisible(w)&&!Change(w,true))return false;
             RemoveProp(w,Key);return true;
         }
         static bool GuardReady()
         {
-            if(guard!=null&&!guard.HasExited)return true;
+            if(guard!=null){if(!guard.HasExited)return true;guard.Dispose();guard=null;}
             string signal="Local\\freeworker-recovery-"+Guid.NewGuid().ToString("N");
             using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,signal)){
                 guard=Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location,
@@ -67,7 +78,11 @@ namespace Freeworker
                     if(!String.Equals(parent.MainModule.FileName,System.Reflection.Assembly.GetExecutingAssembly().Location,StringComparison.OrdinalIgnoreCase))return 2;
                     using(var ready=EventWaitHandle.OpenExisting(args[2]))ready.Set();
                     parent.WaitForExit();
-                    return Restore(Find(),new IntPtr(id))?0:1;
+                    for(int attempt=0;attempt<4;attempt++){
+                        if(Restore(Find(),new IntPtr(id)))return 0;
+                        Thread.Sleep(150);
+                    }
+                    return 1;
                 }
             }catch{return 2;}
         }

@@ -130,21 +130,28 @@ namespace Freeworker {
             Data.BarHeight=Math.Max(32,Math.Min(60,height));
             var screens=Screens();
             foreach(var pair in windows){Organizer.Clamp(pair.Key,screens,Data.BarHeight);pair.Value.ApplyPosition();}
-            Schedule();
+            SyncLoose();Schedule();
         }
         [DllImport("user32.dll")]static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")]static extern IntPtr WindowFromPoint(System.Drawing.Point p);
         [DllImport("user32.dll")]static extern IntPtr GetAncestor(IntPtr h,uint flag);
 
-        readonly DispatcherTimer drawTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(45)};
+        readonly DispatcherTimer drawTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
         bool down,manual;
         Point? origin;
         Rect workArea;
         Window outline,shield;
         Window offer;
         Button createButton;
+        void SyncDrawTimer(){
+#if !TESTING
+            bool needed=!Quitting&&(manual||(HidingIcons&&!Data.Hidden));
+            if(needed!=drawTimer.IsEnabled)drawTimer.IsEnabled=needed;
+            if(!needed){down=false;lastTap=0;}
+#endif
+        }
         void CancelDraw(){
-            origin=null;manual=false;
+            origin=null;manual=false;SyncDrawTimer();
             if(outline!=null){outline.Close();outline=null;}
             if(shield!=null){shield.Close();shield=null;}
             if(offer!=null){var old=offer;offer=null;createButton=null;old.Close();}
@@ -157,7 +164,7 @@ namespace Freeworker {
         }
         public void StartDrawing(){
             if(Data.Locked){Info("请先解锁布局。");return;}
-            CancelDraw();hub.Hide();manual=true;
+            CancelDraw();hub.Hide();manual=true;SyncDrawTimer();
             var screens=Screens();Rect all=screens.Aggregate((a,b)=>Rect.Union(a,b));
             var panel=Ui.Box(Ui.Box(Ui.Text("按住左键框选分区   ·   Esc 取消",15,"White",true),"#E01D2340",8,14).Center(),"#240C1636");
             shield=Layer(all,panel);shield.Cursor=Cursors.Cross;shield.Activate();down=false;
@@ -171,13 +178,14 @@ namespace Freeworker {
         bool extend;
         string[] prior;
         bool BoxSelect(Rect box){
-            var hits=loose.Where(p=>box.IntersectsWith(new Rect(p.Value.Left,p.Value.Top,p.Value.Width,p.Value.Height))).Select(p=>p.Key).ToArray();
+            var hits=loose.Where(p=>box.IntersectsWith(p.Value.Bounds)).Select(p=>p.Key).ToArray();
             if(scope!=null||!chosen.SetEquals(prior.Concat(hits))){
                 scope=null;chosen.Clear();chosen.UnionWith(prior);chosen.UnionWith(hits);
                 anchor=OrderFor(null).FirstOrDefault(chosen.Contains);PaintChoices();
             }
             return hits.Length>0;
         }
+        int lastTap;Point lastPoint;
         void DrawTick(object sender,EventArgs e){
             if(offer!=null)return;
             if(!manual&&!origin.HasValue&&(Data==null||!HidingIcons||Data.Hidden)){down=false;return;}
@@ -206,6 +214,14 @@ namespace Freeworker {
             if(!origin.HasValue)return;
             Rect rect=DrawBounds(origin.Value,here,workArea);
             bool create=manual;
+            if(!pressed&&!manual&&!extend&&Data.DoubleHide&&HidingIcons&&(origin.Value-here).Length<4){
+                int now=Environment.TickCount;
+                if(lastTap!=0&&unchecked((uint)(now-lastTap))<=System.Windows.Forms.SystemInformation.DoubleClickTime&&(here-lastPoint).Length<5){
+                    lastTap=0;CancelDraw();ToggleQuiet();return;
+                }
+                lastTap=now;lastPoint=here;
+            }
+            if(quiet){if(!pressed)CancelDraw();return;}
             if(!manual){
                 var raw=new Rect(origin.Value,here);raw.Intersect(workArea);
                 if((origin.Value-here).Length<4)raw=Rect.Empty;
@@ -232,10 +248,10 @@ namespace Freeworker {
         void FocusLooseSelection(){
             var first=OrderFor(null).FirstOrDefault(chosen.Contains);
             if(first==null)return;
-            var win=loose[first];
+            var win=loose[first].Owner;
             if(!win.IsVisible)return;
             win.Activate();
-            ((Border)win.Content).Focus();
+            loose[first].Content.Focus();
         }
         void OfferDraw(Rect rect){
             CancelDraw();
@@ -269,7 +285,7 @@ namespace Freeworker {
         internal void CreateAt(Rect rect){
             if(Data.Locked||rect.IsEmpty)return;
             var z=new Zone{Title="新分区",Color=Data.Zones.Count%6,Left=rect.Left,Top=rect.Top,Width=rect.Width,Height=rect.Height};
-            Data.Zones.Add(z);Data.Hidden=false;Update(true);
+            Remember();Data.Zones.Add(z);Data.Hidden=false;Update(true);
             windows[z].Activate();windows[z].BeginTitleEdit();
         }
     }

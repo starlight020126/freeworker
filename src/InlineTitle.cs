@@ -90,7 +90,7 @@ namespace Freeworker
                Math.Abs(d.Y)<SystemParameters.MinimumVerticalDragDistance)return;
             EndHeaderPress();
             if(revealing)ApplyPosition();
-            Changing=true;
+            host.Remember();Changing=true;
             try{DragMove();}
             catch(InvalidOperationException){}
             finally{Changing=false;FinishMove();}
@@ -122,7 +122,7 @@ namespace Freeworker
             header.Visibility=Visibility.Visible;
             Glass.Editing(false);
             if(!save || value.Length==0 || value==zone.Title)return;
-            zone.Title=value;
+            host.Remember();zone.Title=value;
             UpdateCaption();
             host.TitleChanged();
         }

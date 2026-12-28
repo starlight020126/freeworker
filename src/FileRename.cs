@@ -33,6 +33,9 @@ namespace Freeworker {
         internal void RenameFile(string path,string value){
             string next=MoveName(path,value);
             if(path==next)return;
+            FollowName(path,next);
+        }
+        internal void FollowName(string path,string next,bool redraw=true){
             renameRevision++;
             Func<string,string> map=p=>string.IsNullOrEmpty(p)?p:Organizer.Paths.Equals(p,path)?next:
                 p.StartsWith(path+"\\",StringComparison.OrdinalIgnoreCase)?next+p.Substring(path.Length):p;
@@ -40,7 +43,7 @@ namespace Freeworker {
             foreach(var z in Data.Zones){fix(z.Paths);z.Folder=map(z.Folder);}
             fix(Data.Managed);fix(Data.Excluded);fix(desktopFiles);
             foreach(var list in mirrors.Values)fix(list);
-            ClearChoices();Schedule();Refresh();
+            ClearChoices();Schedule();if(redraw)Refresh();
         }
         internal void EditName(Border tile,TextBlock label,string path){
             if(EditingFile!=null||SystemItems.Is(path)||string.IsNullOrEmpty(Path.GetFileName(path)))return;

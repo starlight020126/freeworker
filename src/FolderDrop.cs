@@ -16,6 +16,8 @@ namespace Freeworker {
                 bool allowed=PinDrop.Selection.All(p=>!SystemItems.Is(p)&&!Organizer.Paths.Equals(p,folder));
                 e.Effects=allowed?DragDropEffects.Copy:DragDropEffects.None;
                 if(allowed)tile.Background=Ui.B("#AB397CDC");
+                var target=Window.GetWindow(tile) as ZoneWindow;
+                if(target!=null&&allowed)target.DropHint((e.KeyStates&DragDropKeyStates.ControlKey)!=0?"复制到文件夹":"移动到文件夹 · Ctrl 复制");
             };
             tile.PreviewDragEnter+=over;
             tile.PreviewDragOver+=over;

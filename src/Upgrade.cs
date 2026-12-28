@@ -119,11 +119,23 @@ namespace Freeworker {
                 throw;
             }
         }
+        internal static void PruneBackups(string exe){
+            try{
+                string prefix=Path.GetFileName(exe)+".";
+                var backups=new DirectoryInfo(Path.GetDirectoryName(exe)).GetFiles(prefix+"*.bak")
+                    .Where(f=>Regex.IsMatch(f.Name,"^"+Regex.Escape(prefix)+@"[0-9a-f]{32}\.bak$"))
+                    .OrderByDescending(f=>f.LastWriteTimeUtc);
+                int count=0;
+                foreach(var f in backups)try{
+                    if(AssemblyName.GetAssemblyName(f.FullName).Name=="freeworker"&&++count>2)f.Delete();
+                }catch(Exception ex){Debug.WriteLine(ex);}
+            }catch(Exception ex){Debug.WriteLine(ex);}
+        }
         public void Install(string exe){
             var backup=exe+"."+Guid.NewGuid().ToString("N")+".bak";
             try{
                 Verify(Stage);
-                Swap(exe,Stage,backup,StartChecked);
+                Swap(exe,Stage,backup,StartChecked);PruneBackups(exe);
             }catch(Exception e){
                 Discard();
                 if(!(e is TimeoutException)&&!File.Exists(backup)&&File.Exists(exe))

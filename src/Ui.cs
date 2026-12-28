@@ -17,7 +17,7 @@ namespace Freeworker
 {
     internal static class Ui
     {
-        public const string Ink="#1C2239", Muted="#68718A", Accent="#504BD6", Pale="#EFEEFF", Line="#E5E7F0", Paper="#F6F7FB";
+        public const string Ink="#152A32", Muted="#556B72", Accent="#08685F", Pale="#DAF0EA", Line="#DAE5E4", Paper="#F1F6F5";
         public static readonly string[] Colors = { "#7970F7", "#399DEB", "#26B99A", "#EAAB4F", "#DA78AF", "#8A9CB7" };
         public static readonly string[] Light = { "#B7B3FF", "#95D5FF", "#80E9CF", "#FFCF86", "#FFAECD", "#CAD6EA" };
         public static readonly string[] Shades = { "#242628", "#172F4C", "#123F40", "#463628", "#432B42", "#252F43" };
@@ -26,8 +26,8 @@ namespace Freeworker
         public static readonly string[] Chinese={"Microsoft YaHei UI","Microsoft YaHei","SimSun","KaiTi","FangSong","SimHei","DengXian"};
         public static readonly string[] Latin={"Segoe UI","Arial","Georgia","Times New Roman","Consolas"};
         public static readonly string[] Labels={"微软雅黑 UI","微软雅黑","宋体","楷体","仿宋","黑体","等线"};
-        static readonly HashSet<string> available=new HashSet<string>(Fonts.SystemFontFamilies.Select(f=>f.Source),StringComparer.OrdinalIgnoreCase);
-        public static bool Installed(string name){return available.Contains(name);}
+        static readonly Lazy<HashSet<string>> available=new Lazy<HashSet<string>>(()=>new HashSet<string>(Fonts.SystemFontFamilies.Select(f=>f.Source),StringComparer.OrdinalIgnoreCase));
+        public static bool Installed(string name){return available.Value.Contains(name);}
         static string Pick(string name,string[] choices,string fallback){
             return choices.Contains(name)&&Installed(name)?name:fallback;
         }
@@ -97,7 +97,7 @@ namespace Freeworker
             return p;
         }
         static ControlTemplate buttonTemplate;
-        public static Button Btn(object value, Action action, string bg="Transparent", string color=Ink, string hover="#E9EBF6", double h=34, double pad=12)
+        public static Button Btn(object value, Action action, string bg="Transparent", string color=Ink, string hover="#E1EBE9", double h=34, double pad=12)
         {
             if(buttonTemplate==null) buttonTemplate=(ControlTemplate)XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
@@ -115,10 +115,10 @@ namespace Freeworker
             b.MouseLeave+=delegate{ b.Background=B(bg); }; return b;
         }
         public static Button MainBtn(string label, Action action)
-        { return Btn(label,action,Accent,"White","#403BB9",36,17); }
+        { return Btn(label,action,Accent,"White","#05524C",36,17); }
         public static Button Mini(string code,string tip,Action action, bool dark=false)
         {
-            var b=Btn(Glyph(code,14,dark?"#F8FAFF":Muted),action,"Transparent",Ink,dark?"#20FFFFFF":"#EBEDF6",30,0);
+            var b=Btn(Glyph(code,14,dark?"#F8FAFF":Muted),action,"Transparent",Ink,dark?"#20FFFFFF":"#E1EBE9",30,0);
             b.Width=30; b.ToolTip=tip;
             System.Windows.Automation.AutomationProperties.SetName(b,tip);return b;
         }
@@ -151,12 +151,12 @@ namespace Freeworker
   <Track x:Name='PART_Track' Orientation='Horizontal' VerticalAlignment='Center' Height='24'>
    <Track.DecreaseRepeatButton>
     <RepeatButton Command='Slider.DecreaseLarge'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'>
-     <Border Background='#635DE5' CornerRadius='2.5,0,0,2.5' Height='5' VerticalAlignment='Center'/>
+     <Border Background='#16776B' CornerRadius='2.5,0,0,2.5' Height='5' VerticalAlignment='Center'/>
     </ControlTemplate></RepeatButton.Template></RepeatButton>
    </Track.DecreaseRepeatButton>
    <Track.Thumb>
     <Thumb Width='17' Height='17' Cursor='Hand'><Thumb.Template><ControlTemplate TargetType='Thumb'>
-     <Ellipse Stroke='#524CDA' StrokeThickness='3.5' Fill='White'/>
+     <Ellipse Stroke='#125D54' StrokeThickness='3.5' Fill='White'/>
     </ControlTemplate></Thumb.Template></Thumb>
    </Track.Thumb>
    <Track.IncreaseRepeatButton><RepeatButton Opacity='0' Command='Slider.IncreaseLarge'/></Track.IncreaseRepeatButton>
@@ -192,10 +192,12 @@ namespace Freeworker
             return new ContextMenu{ PlacementTarget=element,Placement=atMouse?PlacementMode.MousePoint:PlacementMode.Bottom,
                 FontFamily=Font,FontSize=13,Foreground=B(Ink),Background=B("#FCFCFF"),BorderBrush=B(Line),Padding=new Thickness(3) };
         }
+        static ImageSource logo;
         public static ImageSource Logo()
         {
+            if(logo!=null)return logo;
             using (var icon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location))
-            { var src=Imaging.CreateBitmapSourceFromHIcon(icon.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());src.Freeze();return src; }
+            { var src=Imaging.CreateBitmapSourceFromHIcon(icon.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());src.Freeze();return logo=src; }
         }
         public static void WindowBase(Window w, double width, double height)
         {
@@ -279,7 +281,10 @@ namespace Freeworker
             }
             wait.Add(new WeakReference(target));
         }
-        public void Clear() { cache.Clear(); }
+        // Retain recent pages only. Visible images hold their own reference.
+        const int MaxCached=256;
+        readonly Queue<string> cachedPaths=new Queue<string>();
+        public void Clear() {cache.Clear();cachedPaths.Clear();}
         void Load()
         {
             while(true)
@@ -290,10 +295,11 @@ namespace Freeworker
                 if(key==SystemItems.Bin){RefreshBin();continue;}
                 ImageSource source=null;
                 try { source=Shell.FileIcon(key,64); } catch {}
-                dispatcher.BeginInvoke(new Action(delegate {
+                dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {
                     if(source!=null)
                     {
-                        if(cache.Count>=1200) cache.Clear();
+                        while(cachedPaths.Count>=MaxCached)cache.Remove(cachedPaths.Dequeue());
+                        cachedPaths.Enqueue(key);
                         cache[key]=source;
                         foreach(var weak in pending[key]) { var img=weak.Target as Image; if(img!=null)img.Source=source; }
                     }

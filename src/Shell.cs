@@ -60,9 +60,9 @@ namespace Freeworker
                     int side = Math.Max(16, Math.Min(256, pixels));
                     if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out factory) == 0
                         && factory.GetImage(new NativeSize { Width = side, Height = side },
-                                            0x5, out bitmap) == 0 && bitmap != IntPtr.Zero)
+                                            0x4, out bitmap) == 0 && bitmap != IntPtr.Zero)
                     {
-                        // SIIGBF_BIGGERSIZEOK | SIIGBF_ICONONLY
+                        // SIIGBF_ICONONLY: keep the requested size, not jumbo shell images.
                         BitmapSource image = Imaging.CreateBitmapSourceFromHBitmap(
                             bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
                         image.Freeze();

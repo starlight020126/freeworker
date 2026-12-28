@@ -1,4 +1,4 @@
-# freeworker 1.9.3
+# freeworker 2.0.1
 
 中文 Windows 桌面分区工具。功能与用户数据说明见「使用说明.txt」。
 
@@ -10,6 +10,14 @@
     .\build.ps1
 
 输出位于 build\freeworker.exe。可通过 -Output 指定其他目录。脚本使用系统内置的 C# 编译器，以 AnyCPU 构建 WPF 桌面应用，嵌入清单和图标。登录启动使用 --background 参数。
+
+## 可选安装包
+
+在 Windows 上准备带 msilib 的 Python 3.10 至 3.12。先运行 build.ps1，再执行以下命令。便携版不需要 Python。
+
+    python tools/build_msi.py build/freeworker.exe
+
+生成 build/freeworker-2.0.1-setup.msi。安装包为当前用户创建程序目录和开始菜单快捷方式，默认关闭登录启动。制作新版安装包时须同步程序、清单、安装脚本中的版本号，并为新版本分配新的 ProductCode，保留 UpgradeCode。
 
 ## 验证
 

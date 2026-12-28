@@ -124,6 +124,10 @@ namespace Freeworker
         public int IconSize = 40;
         public bool AutoSort = true;
         public bool GroupNew=false;
+        public bool DoubleHide=true;
+        public int Roundness=4,HeadingSize=16,Spacing=0,FadeMs=300;
+        public string TintColor="";
+        public Dictionary<string,string> Rules=new Dictionary<string,string>();
         public bool AutoCheck=true;
         public string CheckedDay,SkipRelease;
         public bool OnlyZones = true;
@@ -140,6 +144,12 @@ namespace Freeworker
 
         public void Normalize()
         {
+            if(Rules==null)Rules=new Dictionary<string,string>();
+            Roundness=Math.Max(0,Math.Min(16,Roundness));
+            HeadingSize=Math.Max(12,Math.Min(22,HeadingSize));
+            Spacing=Math.Max(0,Math.Min(24,Spacing));
+            FadeMs=Math.Max(0,Math.Min(600,FadeMs));
+            if(!System.Text.RegularExpressions.Regex.IsMatch(TintColor??"","^#[0-9a-fA-F]{6}$"))TintColor="";
             BarHeight=Math.Max(32,Math.Min(60,BarHeight));
             Opacity = Math.Max(0, Math.Min(100, Opacity));
             HoverOpacity = Math.Max(0, Math.Min(100, HoverOpacity));

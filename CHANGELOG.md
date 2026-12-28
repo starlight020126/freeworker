@@ -1,5 +1,25 @@
 # freeworker 版本记录
 
+## [2.0.1](https://github.com/starlight020126/freeworker/releases/tag/v2.0.1)
+
+**从 1.9.3 升级**　右键托盘图标，选择「检查更新」，确认后即可更新。首次使用可下载免安装的 **freeworker.exe** 或 **MSI 安装版**，二选一。需要 .NET Framework 4.8。程序未签名，下载后可对照 SHA256SUMS.txt 校验。
+
+### 桌面与文件
+
+- 按 Ctrl + Alt + F 搜索文件，支持常用汉字拼音首字母。Enter 打开，Ctrl + Enter 定位。
+- 在「场景与备份」保存工作、游戏、自定义布局。开启「只显示分区」后，双击桌面空白处可进入或退出纯壁纸模式。
+- 新下载的文件默认留在分区外。可自行添加扩展名归类规则，或用方向键、Shift、多选菜单和剪贴板整理。
+- 文件在本机改名后会跟踪更新。手动固定的文件在同盘监听目录间移动时，会尝试核对文件标识。连续两次确认文件已不存在且父目录可访问时，清理失效引用。
+
+### 性能与恢复
+
+- 分区外的图标按列共享窗口，空位不足时分页。合并文件变动通知，限制图标缓存。
+- 可撤销最近 16 步布局调整，保留最多 8 份自动布局备份。增强异常退出恢复，增加安装版的开始菜单入口与卸载支持。
+
+**文件操作提醒**　粘贴到普通分区只整理图标。粘贴到真实文件夹或关联目录会复制或移动原文件，Delete 会请求回收原文件。Ctrl + Z 只撤销布局调整。建议升级前在偏好设置中导出布局。
+
+[使用说明](https://github.com/starlight020126/freeworker/blob/v2.0.1/使用说明.txt) · [开发记录](https://github.com/starlight020126/freeworker/blob/v2.0.1/docs/DEVELOPMENT.md)
+
 ## [1.9.3](https://github.com/starlight020126/freeworker/releases/tag/v1.9.3)
 
 **Delete 的行为已改变。** 在 freeworker 中选中项目后按 Delete 会请求 Windows 将原文件送入回收站。系统可能不再询问。删除快捷方式仅回收快捷方式本身。

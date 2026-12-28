@@ -2,13 +2,26 @@
 
 **给 Windows 桌面分区，文件留在原处。** 可以让新文件自动归类，也可以自己拖放，或把常用文件夹的内容放在桌面上。鼠标移开时分区淡出，移回来就能看清图标和名称。
 
-[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
+[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[**安装版 MSI**](https://github.com/starlight020126/freeworker/releases/download/v2.0.1/freeworker-2.0.1-setup.msi)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
 
-![freeworker 管理窗口与桌面分区示例。文档、图片与影音、系统图标分开显示。](docs/images/desktop.png)
+![freeworker 桌面工作台与分区列表](docs/images/desktop.png)
 
-## 1.9.3 · Delete 与回收站
+## 2.0.1 · 桌面搜索、场景与布局恢复
 
-**Delete 的行为已改变。** 在 freeworker 中选中项目后按 Delete 会请求 Windows 将原文件送入回收站。系统可能不再询问。删除快捷方式仅回收快捷方式本身。
+按 **Ctrl + Alt + F**，输入文件名或常用汉字的拼音首字母。按 Enter 打开文件，Ctrl + Enter 在资源管理器里定位。
+
+- 在「场景与备份」保存工作、游戏和自定义布局，用 Ctrl + Alt + 1、2、3 切换。Ctrl + Z 撤销布局调整，最多 16 步。自动备份最多保留 8 份。
+- 开启「只显示分区」后，双击桌面空白处隐藏分区和散放图标，再次双击恢复。双击分区内空白处仍可折叠或展开。
+- 按方向键或 Home、End 选择图标，按住 Shift 连选。桌面空位不足时，分区外的图标会分页。
+- 可在「偏好设置」按扩展名分配文件。未设置规则时，新下载的文件默认留在分区外。
+
+![保存工作、游戏和自定义桌面布局](docs/images/scenes.png)
+
+**复制和剪切**　粘贴到普通分区只调整图标，复制会保留原分区的引用。粘贴到真实文件夹或关联目录会操作磁盘上的文件。Ctrl + Z 仅撤销布局调整，无法撤销磁盘操作。
+
+## Delete 与回收站
+
+在 freeworker 中选中项目后按 Delete 会请求 Windows 将原文件送入回收站。系统可能不再询问。删除快捷方式仅回收快捷方式本身。
 
 - 支持分区内单选、多选，以及桌面散放图标的框选。
 - 支持本地固定磁盘上的普通文件、文件夹和快捷方式。选中项包含系统图标时不会执行删除。
@@ -41,7 +54,7 @@
 - 在同一分区内，按住 Ctrl 逐个点选，按住 Shift 选择连续项目。Ctrl+A 全选，Esc 取消。选好后可一起拖到其他分区。
 - 桌面框选优先选中分区外的文件。框内没有图标时才提示新建分区。要在有图标的位置建分区，可从管理窗口选择「框选新建」。
 - 在「只显示分区」模式下，原本位于桌面的文件可以从普通分区拖回桌面空白处。
-- 支持向接受 Windows 文件拖放的应用传递文件和文件夹。快捷方式传递 .lnk 文件本身，接收方决定是否支持文件夹。右键菜单仍针对单项。
+- 支持向接受 Windows 文件拖放的应用传递文件和文件夹。快捷方式传递 .lnk 文件本身，接收方决定是否支持文件夹。多选后右键可批量操作。
 
 将选中的文件拖到回收站会触发系统回收操作，可能不会再次询问。
 
@@ -74,9 +87,9 @@
 | --- | --- |
 | 新文件自动归位 | 打开「自动归类新桌面项目」后，按快捷方式与程序、文档、图片与影音、文件夹、其他和系统归类。回收站和已启用的此电脑也会收录。 |
 | 为一个项目建立专属分区 | 点击「新建分区」，从资源管理器或其他分区拖入项目。手动固定的归属优先，自动扫描不会把它移回去。 |
-| 随时查看某个目录 | 选择「关联文件夹」，约每 3 秒更新第一层可见项目。关联区不接收文件写入，可以从中把项目固定到其他分区。 |
+| 随时查看某个目录 | 选择「关联文件夹」，跟踪本地目录第一层可见项目的变化。粘贴到关联区会写入源文件夹。 |
 
-若只想调整分区归属，请把图标拖到另一个普通分区的空白处。**右键打开的是 Windows 系统菜单，其中的删除、剪切等操作会直接作用于原文件。**想重新归类已移除的桌面项目，可以使用「偏好设置 → 恢复收录」。手动固定的文件如果在其他程序中移动或改名，需要重新固定。
+若只想调整分区归属，请把图标拖到另一个普通分区的空白处。**单项右键打开的是 Windows 系统菜单，其中的删除、剪切等操作会直接作用于原文件。**想重新归类已移除的桌面项目，可以使用「偏好设置 → 恢复收录」。本地改名及部分同盘移动可自动跟踪。跨盘、离线或未监听的目录可能需要重新固定。
 
 ## 保留壁纸，也看得清图标
 
@@ -99,7 +112,7 @@
 
 - **订阅新版本**　登录 GitHub，在本仓库右上角选择 **Watch → Custom → Releases** 并保存。也可以订阅 [Releases Atom 源](https://github.com/starlight020126/freeworker/releases.atom)。[GitHub 通知设置说明](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
 - **手动更新**　可以先导出布局备份。通过托盘正常退出后，用新 EXE 替换旧文件，再启动。1.9.0 起也可以直接在托盘里选择「检查更新」。
-- **移除程序**　登录启动默认关闭。如果开启过，先在「偏好设置」关闭，再退出并删除 EXE。只有确定不再需要布局和备份时，才删除 `%LOCALAPPDATA%\freeworker`。
+- **移除程序**　登录启动默认关闭。如果开启过，先在「偏好设置」关闭，再从托盘退出。便携版删除 EXE，MSI 安装版从 Windows 应用列表卸载。只有确定不再需要布局和备份时，才删除 `%LOCALAPPDATA%\freeworker`。
 - **恢复原图标**　异常结束后如图标没有回来，可在 Windows 桌面空白处右键，勾选「查看 → 显示桌面图标」。再次启动 freeworker 时，如需一直看见原图标，请关闭「只显示分区」。
 
 程序只临时隐藏当前会话的图标层。任务管理器中可能会出现第二个 freeworker 进程，它负责主程序意外结束后的恢复，不另设启动项。如果两个进程都被强制结束，可能需要注销再登录。
@@ -108,7 +121,7 @@
 
 ## 下载校验与兼容性
 
-当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v1.7.4)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
+当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v2.0.1)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
 
 ```powershell
 Get-FileHash .\freeworker.exe -Algorithm SHA256
@@ -127,7 +140,7 @@ Get-FileHash .\freeworker.exe -Algorithm SHA256
 
 程序输出到 `build\freeworker.exe`。测试需要交互式 Windows 桌面，会短暂出现托盘图标。请先阅读[构建与测试说明](docs/BUILD.md)。
 
-- [从 1.0 到 1.7.4 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
+- [从 1.0 到 2.0.1 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
 - [版本记录](CHANGELOG.md)列出各版本改动。早期提交按保存下来的五份源码快照整理，提交时间代表归档入库时间。
 - [MIT 许可证](LICENSE)允许使用、修改和分发，包括商用。请保留版权和许可声明。欢迎通过 Issues 和 Pull Requests 反馈或贡献。
 

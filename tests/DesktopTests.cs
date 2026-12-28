@@ -48,6 +48,10 @@ static class DesktopTests
         var store=new LayoutStore(Path.Combine(folder,"view.json"));store.Save(layout);string warning;
         var restored=store.Load(out warning);
         Check(restored.OnlyZones&&restored.Zones.First().CategoryId==5&&DesktopScan.Label(restored.Zones[0].Paths[0])=="此电脑");
+        var link=Path.Combine(folder,"test-login.lnk");
+        Host.MakeLoginLink(link,System.Reflection.Assembly.GetExecutingAssembly().Location);
+        Check(new FileInfo(link).Length>0);
+        File.Delete(link);
         File.Delete(Path.Combine(folder,"view.json"));Directory.Delete(folder);
         Console.WriteLine("OK desktop state, previous hidden icons, recovery, system pinning, exclusion, save and load");
     }

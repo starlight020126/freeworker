@@ -14,7 +14,7 @@ namespace Freeworker
         readonly Border shade;
         readonly Grid contents;
         Layout settings;
-        bool drag,editing;
+        bool drag,editing,lastFade;int lastIdle,lastHover;
         int color=-1;
         public ZoneGlass(Grid foreground)
         {
@@ -34,10 +34,12 @@ namespace Freeworker
         }
         public void Apply(Layout layout,int index)
         {
-            if(index!=color){color=index;shade.Background=Ui.B(Ui.Shades[index]);}
+            color=index;shade.Background=Ui.B(String.IsNullOrEmpty(layout.TintColor)?Ui.Shades[color]:layout.TintColor);
+            ((Border)Children[0]).CornerRadius=shade.CornerRadius=new CornerRadius(layout.Roundness);
             bool initial=settings==null;
             settings=layout;
-            if(!initial&&IsVisible&&shade.HasAnimatedProperties)return;
+            if(!initial&&IsVisible&&shade.HasAnimatedProperties&&lastIdle==layout.Opacity&&lastHover==layout.HoverOpacity&&lastFade==layout.FadeContents)return;
+            lastIdle=layout.Opacity;lastHover=layout.HoverOpacity;lastFade=layout.FadeContents;
             Transition(IsMouseOver||drag,false);
         }
         public void Dragging(bool value)
@@ -55,7 +57,7 @@ namespace Freeworker
             active=active||editing;
             double alpha=(active?settings.HoverOpacity:settings.Opacity)/100.0;
             double icons=active || !settings.FadeContents ? 1.0 : alpha;
-            int duration=animate ? (active?300:360) : 0;
+            int duration=animate&&SystemParameters.ClientAreaAnimation ? (active?settings.FadeMs:settings.FadeMs*6/5) : 0;
             Fade(shade,alpha,duration);Fade(contents,icons,duration);
         }
         static void Fade(UIElement layer,double target,int duration)

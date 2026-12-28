@@ -46,7 +46,63 @@ namespace Freeworker {
 #if TESTING
         internal Action<string[]> CheckDelete {get;set;}
 #endif
+        internal bool NavigateItems(Zone z,Border tile,Key key,ModifierKeys mods){
+            if(tile==null||!(tile.Tag is string)||!tile.IsVisible||
+               (mods&~(ModifierKeys.Shift|ModifierKeys.Control))!=0)return false;
+            bool range=key==Key.Home||key==Key.End;
+            if(!range&&key!=Key.Left&&key!=Key.Right&&key!=Key.Up&&key!=Key.Down)return false;
+            string from=(string)tile.Tag;
+            Border target=null;
+            if(z!=null){
+                var grid=tile.Parent as WrapPanel;
+                if(grid==null)return false;
+                int index=grid.Children.IndexOf(tile),count=grid.Children.Count;
+                if(index<0)return false;
+                int cols=1;
+                while(cols<count&&Math.Abs(System.Windows.Media.VisualTreeHelper.GetOffset(grid.Children[cols]).Y-
+                    System.Windows.Media.VisualTreeHelper.GetOffset(grid.Children[0]).Y)<1)cols++;
+                int dest=key==Key.Home?0:key==Key.End?count-1:
+                    index+(key==Key.Up?-cols:key==Key.Down?cols:key==Key.Left?-1:1);
+                if(dest>=0&&dest<count)target=grid.Children[dest] as Border;
+            }else{
+                LooseCell cell;
+                if(!loose.TryGetValue(from,out cell))return false;
+                if(range){
+                    var order=OrderFor(null);
+                    target=loose[key==Key.Home?order.First():order.Last()].Content;
+                }else{
+                    bool horizontal=key==Key.Left||key==Key.Right;
+                    int sign=key==Key.Left||key==Key.Up?-1:1;
+                    double best=double.PositiveInfinity;
+                    foreach(var other in loose.Values){
+                        var v=other.Bounds.Location-cell.Bounds.Location;
+                        double along=sign*(horizontal?v.X:v.Y),cross=Math.Abs(horizontal?v.Y:v.X);
+                        if(along<1)continue;
+                        double score=along+cross*3;
+                        if(score<best){target=other.Content;best=score;}
+                    }
+                }
+            }
+            if(target!=null){
+                if((mods&ModifierKeys.Shift)!=0&&(scope!=z||anchor==null))Choose(z,from,ModifierKeys.None);
+                if(z==null)Window.GetWindow(target).Activate();
+                target.Focus();
+                Choose(z,(string)target.Tag,mods&ModifierKeys.Shift);
+                target.BringIntoView();
+            }
+            return true;
+        }
         internal void ChoiceKeys(Zone z,KeyEventArgs e){
+            if(EditingFile!=null||e.OriginalSource is TextBox)return;
+            if((Keyboard.Modifiers&ModifierKeys.Control)==0&&NavigateItems(z,Keyboard.FocusedElement as Border,e.Key,Keyboard.Modifiers)){
+                e.Handled=true;return;
+            }
+            if(Keyboard.Modifiers==ModifierKeys.Control&&!e.IsRepeat){
+                if(e.Key==Key.Z){UndoLayout();e.Handled=true;return;}
+                if(e.Key==Key.F){FindItem();e.Handled=true;return;}
+                if(e.Key==Key.V){PasteFiles(z);e.Handled=true;return;}
+                if(e.Key==Key.X||e.Key==Key.C){CopyFiles(SelectedFiles(z),e.Key==Key.X);e.Handled=true;return;}
+            }
             if(e.Key==Key.Delete){
                 if(EditingFile!=null||e.OriginalSource is TextBox)return;
                 e.Handled=true;
@@ -79,7 +135,7 @@ namespace Freeworker {
             };
             tile.QueryContinueDrag+=check;
             try{PinDrop.Begin(tile,files);}finally{tile.QueryContinueDrag-=check;}
-            if(unpack){ClearChoices();Organizer.Unpin(Data,z,files);Update(true);}
+            if(unpack){Remember();ClearChoices();Organizer.Unpin(Data,z,files);Update(true);}
         }
         internal void WireChoice(Zone z,Border tile,TextBlock label,string path,Action focus,Action open){
             tile.Tag=path;PaintChoice(z,tile);

@@ -34,7 +34,7 @@ namespace Freeworker
         Button more,close;
         public ZoneWindow(Host app,Zone z)
         {
-            host=app; zone=z;
+            host=app; zone=z;Focusable=true;FocusVisualStyle=null;
             Ui.WindowBase(this,z.Width,z.Height);
             Title="freeworker · "+zone.Title;
             ShowInTaskbar=false;ShowActivated=false;WindowStartupLocation=WindowStartupLocation.Manual;
@@ -77,7 +77,12 @@ namespace Freeworker
             PreviewMouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
                 if(e.Handled||editingTitle||!IsBlank(e.OriginalSource as DependencyObject))return;
                 if(e.ClickCount==2){e.Handled=true;host.Fold(zone);}
-                else if(e.ClickCount==1){host.ClearChoices();Keyboard.ClearFocus();}
+                else if(e.ClickCount==1){host.ClearChoices();Focus();}
+            };
+            MouseRightButtonUp+=delegate(object s,MouseButtonEventArgs e){
+                if(!e.Handled&&!editingTitle&&IsBlank(e.OriginalSource as DependencyObject)){
+                    host.ClearChoices();host.SpaceMenu(zone,this);e.Handled=true;
+                }
             };
             DragOver+=Over;DragLeave+=delegate{dragActive=false;HoverDelay(155);Glass.Dragging(false);highlight.Visibility=Visibility.Collapsed;panel.BorderBrush=Brushes.Transparent;};Drop+=Dropped;
 
@@ -157,7 +162,7 @@ namespace Freeworker
                 if(revealing)ApplyPosition();
                 var screen=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+12));
                 var box=new Rect(Left,zone.Top,Width,zone.Collapsed?host.Data.BarHeight:Height);
-                Width=MatchRight(host.Data,zone,box,screen);
+                host.Remember();Width=MatchRight(host.Data,zone,box,screen);
                 zone.Width=Width;host.FitStack(zone);
             };
             Func<Rect> measure=delegate{
@@ -181,7 +186,7 @@ namespace Freeworker
             grip.DragStarted+=delegate{
                 if(host.Data.Locked || (Folded&&y!=0))return;
                 if(revealing)ApplyPosition();
-                free=AltHeld();
+                host.Remember();free=AltHeld();
                 Changing=active=true;
                 origin=Pointer();start=new Rect(Left,Top,Width,Height);
                 area=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+Height/2));
@@ -237,13 +242,21 @@ namespace Freeworker
             Page=(Page+pages+step)%pages;
             Render();viewer.ScrollToHome();
         }
+        internal void DropHint(string text){
+            highlight.VerticalAlignment=VerticalAlignment.Top;
+            highlight.HorizontalAlignment=HorizontalAlignment.Center;
+            highlight.Height=32;highlight.Padding=new Thickness(12,0,12,0);
+            highlight.Background=Ui.B("#EA11534F");
+            ((TextBlock)highlight.Child).Text=text;highlight.Visibility=Visibility.Visible;
+        }
         void Over(object sender,DragEventArgs e)
         {
             bool bin=viewer.IsVisible&&new Rect(viewer.RenderSize).Contains(e.GetPosition(viewer))&&tiles.Children.OfType<FrameworkElement>().Any(t=>(string)t.Tag==SystemItems.Bin&&t.IsVisible&&new Rect(t.RenderSize).Contains(e.GetPosition(t)));
             e.Effects=bin?PinDrop.BinEffect(e):PinDrop.Effect(e,zone);
             bool moving=PinDrop.Internal&&e.Effects!=DragDropEffects.None;
             dragActive=true;Glass.Dragging(true);
-            highlight.Visibility=!bin&&!moving && e.Effects!=DragDropEffects.None?Visibility.Visible:Visibility.Collapsed;
+            if(e.Effects==DragDropEffects.None)highlight.Visibility=Visibility.Collapsed;
+            else DropHint(bin?"移到回收站":moving?"调整分区 · 文件位置不变":"添加图标到分区");
             panel.BorderBrush=moving?Ui.B("#C4FFFFFF"):Brushes.Transparent;
             e.Handled=true;
         }
@@ -300,7 +313,7 @@ namespace Freeworker
             viewer.Visibility=Visibility.Visible;
             if(pages>1)pager.Visibility=Visibility.Visible;
             double ratio=Math.Min(1,Math.Abs(target-from)/Math.Max(1,zone.Height-host.Data.BarHeight));
-            var duration=TimeSpan.FromMilliseconds(Math.Max(95,(folded?230:285)*Math.Sqrt(ratio)));
+            var duration=TimeSpan.FromMilliseconds(Math.Max(1,Math.Max(95,(folded?230:285)*Math.Sqrt(ratio))*host.Data.FadeMs/300.0));
             var ease=new System.Windows.Media.Animation.SineEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseInOut};
             var start=new Rect(0,0,Width,from);var end=new Rect(0,0,Width,target);
             var anim=new System.Windows.Media.Animation.RectAnimation(start,end,duration){EasingFunction=ease};
@@ -338,6 +351,8 @@ namespace Freeworker
                 caption.TextAlignment=TextAlignment.Center;caption.Cursor=Cursors.IBeam;caption.Margin=new Thickness(34,0,34,0);
                 bar.Children.Add(caption);header.Child=bar.Margin(8,0,8);ShowControls(IsMouseOver);
             }
+            caption.FontSize=host.Data.HeadingSize;
+            panel.CornerRadius=new CornerRadius(host.Data.Roundness);
             FontFamily=Ui.Font;caption.FontFamily=titleInput.FontFamily=Ui.Heading;
             UpdateCaption();
             if(host.Kind(zone)=="目录离线")caption.Text+=" · 离线";
@@ -385,7 +400,7 @@ namespace Freeworker
         FrameworkElement Tile(string path)
         {
             int size=zone.EffectiveIconSize(host.Data);
-            int width=size+48;
+            int width=size+48+host.Data.Spacing;
             var img=new Image {Width=size,Height=size,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center};
             RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.HighQuality);
             host.Icons.Get(path,img);
@@ -402,7 +417,7 @@ namespace Freeworker
             artwork.Children.Add(img);
             var col=Ui.Col(artwork,name);
             var icon=Ui.Box(col,"Transparent",5);
-            icon.ToolTip=SystemItems.Label(path)??path;icon.Tag=path;icon.Width=width;icon.Height=size+50;
+            icon.ToolTip=SystemItems.Label(path)??path;icon.Tag=path;icon.Width=width;icon.Height=size+50+host.Data.Spacing;
             icon.Cursor=Cursors.Arrow;icon.Focusable=true;icon.FocusVisualStyle=null;
             System.Windows.Automation.AutomationProperties.SetName(icon,DesktopScan.Label(path));
             // WPF normally scrolls a partially visible tile into view on focus, moving it between clicks.

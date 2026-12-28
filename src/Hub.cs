@@ -9,7 +9,7 @@ using System.Collections.Generic;
 
 namespace Freeworker
 {
-    internal sealed class Hub:Window
+    internal sealed partial class Hub:Window
     {
         readonly Host app;
         public bool Settings;
@@ -19,20 +19,24 @@ namespace Freeworker
         public Hub(Host host)
         {
             app=host;Title="freeworker · 桌面分区";
-            Ui.WindowBase(this,704,Math.Min(664,SystemParameters.WorkArea.Height));
+            Ui.WindowBase(this,Math.Min(866,SystemParameters.WorkArea.Width),Math.Min(690,SystemParameters.WorkArea.Height));
             Closing+=delegate(object s,System.ComponentModel.CancelEventArgs e){if(!app.Quitting){e.Cancel=true;Hide();}};
             KeyDown+=delegate(object s,KeyEventArgs e){
+                if(e.OriginalSource is TextBox)return;
+                if(e.Key==Key.F&&Keyboard.Modifiers==ModifierKeys.Control)app.FindItem();
+                if(e.Key==Key.Z&&Keyboard.Modifiers==ModifierKeys.Control)app.UndoLayout();
                 if(e.Key==Key.Escape) Hide();
                 if(e.Key==Key.F5) app.Refresh();
                 if(e.Key==Key.N&&Keyboard.Modifiers==ModifierKeys.Control) app.Create(false);
             };
-            Render();
+            // The host builds the view on ShowHub. Background startup only needs a message handle.
+            IsVisibleChanged+=delegate{if(!IsVisible){Content=null;scroll=null;}};
         }
         Button Tab(string title,int index)
         {
-            bool active=index==(Settings?2:Appearance?1:0);
-            var b=Ui.Btn(title,delegate{Settings=index==2;Appearance=index==1;Render();},active?"White":"Transparent",
-                active?Ui.Accent:Ui.Muted,active?"White":"#F2F3FB",32,13);
+            bool active=index==(Settings?2:Appearance?1:Scenes?3:0);
+            var b=Ui.Btn(title,delegate{Settings=index==2;Appearance=index==1;Scenes=index==3;Render();},active?"White":"Transparent",
+                active?Ui.Accent:Ui.Muted,active?"White":"#F1F8F6",32,13);
             return b;
         }
         UIElement Switch(bool on,Action change,string tip)
@@ -43,15 +47,19 @@ namespace Freeworker
             var b=Ui.Btn(track,change,"Transparent",Ui.Ink,"Transparent",32,1);
             b.ToolTip=tip; System.Windows.Automation.AutomationProperties.SetName(b,tip+(on?" 已开启":" 已关闭"));return b;
         }
+        int lastTab=-1;
         public void Render()
         {
+            var tab=Settings?2:Appearance?1:Scenes?3:0;
+            double offset=tab==lastTab&&tab!=0&&scroll!=null?scroll.VerticalOffset:0;
+            lastTab=tab;
             if(scroll!=null&&scroll.Tag as string=="zones")listOffset=scroll.VerticalOffset;
             var shell=new DockPanel();
             var logo=new Image{Source=Ui.Logo(),Width=30,Height=30};
             var brand=Ui.Row(logo,Ui.Text("freeworker",20,Ui.Ink,true).Margin(10,0)).Margin(3);
-            var tabs=Ui.Box(Ui.Row(Tab("桌面分区",0),Tab("壁纸与外观",1),Tab("偏好设置",2)),"#E8EAF4",9,3);
+            var tabs=Ui.Box(Ui.Row(Tab("桌面分区",0),Tab("场景与备份",3),Tab("壁纸与外观",1),Tab("偏好设置",2)),"#DEEAE7",9,3);
             tabs.Height=38;tabs.VerticalAlignment=VerticalAlignment.Center;
-            var sys=Ui.Row(Ui.Mini("\uE897","使用说明",app.Help),Ui.Mini("\uE921","最小化",()=>WindowState=WindowState.Minimized),
+            var sys=Ui.Row(Ui.Mini("\uE721","搜索文件   Ctrl+F",app.FindItem),Ui.Mini("\uE897","使用说明",app.Help),Ui.Mini("\uE921","最小化",()=>WindowState=WindowState.Minimized),
                 Ui.Mini("\uE8BB","收起到系统托盘",Hide));
             var top=new Grid{Height=66, Background=Brushes.Transparent};
             brand.HorizontalAlignment=HorizontalAlignment.Left;sys.HorizontalAlignment=HorizontalAlignment.Right;
@@ -62,8 +70,9 @@ namespace Freeworker
             if(Appearance)
             {
                 foot.Child=Ui.LineUp(Ui.Text("所有分区即时生效，自动保存。",12,Ui.Muted),
-                    Ui.Btn("恢复默认外观",delegate{app.Data.BarHeight=48;app.Data.Opacity=15;app.Data.HoverOpacity=100;app.Data.FadeContents=true;foreach(var z in app.Data.Zones)z.IconSizeOverride=0;app.Data.TitleChinese=app.Data.TitleLatin=app.Data.ChineseFont=app.Data.LatinFont="";app.Data.IconSize=40;app.RefreshFonts();},Ui.Pale,Ui.Accent,"#DFDEFF"));
+                    Ui.Btn("恢复默认外观",delegate{app.Data.Roundness=4;app.Data.HeadingSize=16;app.Data.Spacing=0;app.Data.FadeMs=300;app.Data.TintColor="";app.Data.BarHeight=48;app.Data.Opacity=15;app.Data.HoverOpacity=100;app.Data.FadeContents=true;foreach(var z in app.Data.Zones)z.IconSizeOverride=0;app.Data.TitleChinese=app.Data.TitleLatin=app.Data.ChineseFont=app.Data.LatinFont="";app.Data.IconSize=40;app.RefreshFonts();},Ui.Pale,Ui.Accent,"#DFDEFF"));
             }
+            else if(Scenes)foot.Child=Ui.LineUp(Ui.Text("切换场景只改变布局，原文件位置不变。",13,Ui.Muted),Ui.Btn("撤销布局调整   Ctrl+Z",app.UndoLayout,Ui.Pale,Ui.Accent));
             else if(!Settings)
             {
                 var toggle=Ui.Btn(app.Data.Hidden?"显示分区":app.Data.OnlyZones?"切回原桌面":"隐藏分区",app.ToggleHidden,Ui.Pale,Ui.Accent,"#E6E4FD");
@@ -72,21 +81,16 @@ namespace Freeworker
                 var status=Ui.Row(Ui.Text(app.Hotkey?"Ctrl + Alt + Q":"托盘双击",12,Ui.Muted).Margin(9,0,0,0),Ui.Text(app.Hotkey?"切换显示":"打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   1.9.3   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   2.0.1   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
-            shell.Children.Add(Settings?Preferences():Appearance?StylePage():Dashboard());
-            shell.Margin=new Thickness(22,0,22,0); Content=Ui.Surface(shell);
+            shell.Children.Add(Settings?Preferences():Appearance?StylePage():Scenes?ScenePage():Dashboard());
+            shell.Margin=new Thickness(22,0,22,0); Content=Ui.Surface(shell);if(offset>0)scroll.ScrollToVerticalOffset(offset);
         }
         UIElement Dashboard()
         {
             var dock=new DockPanel();
-            var badge=Ui.Box(Ui.Glyph("\uE8A9",23,Ui.Accent),"#FDFFFFFF",12);badge.Width=46;badge.Height=46;
-            bool auto=app.Data.AutoSort&&app.Data.GroupNew;
-            var caption=Ui.Col(Ui.Text("自动归类新桌面项目",16,Ui.Ink,true),
-                Ui.Text(auto?"新桌面项目会自动归类。移动图标不会改变文件位置。":"新文件留在分区外，可拖入已有分区。",12,Ui.Muted).Margin(0,5));
-            var banner=Ui.Box(Ui.LineUp(badge,Switch(auto,app.ToggleAuto,"自动归类新桌面项目"),caption.Margin(14,0,10)),"#EFEEFF",13,17);
-            banner.Background=new LinearGradientBrush(Ui.B("#E7E6FF").Color,Ui.B("#DBF4F1").Color,12);
+            var banner=WorkspaceBanner();
             DockPanel.SetDock(banner,Dock.Top);dock.Children.Add(banner);
             var actions=Ui.Row(Ui.Btn("框选新建",app.StartDrawing).Margin(0,0,6),Ui.Btn("关联文件夹",()=>app.Create(true),"White",Ui.Accent,"#E7E7FC",36,15).Margin(0,0,9),
                 Ui.MainBtn("＋  新建分区",()=>app.Create(false)));
@@ -190,6 +194,7 @@ namespace Freeworker
             }
             var list=new StackPanel();
             list.Children.Add(scene);
+            list.Children.Add(Presets());
             list.Children.Add(BarControl());
             list.Children.Add(Ui.Text("精选壁纸    ·    点击预览或另存为 4K 图片",13,Ui.Muted,true).Margin(6,8,0,6));
             list.Children.Add(Scenery.Gallery(this));
@@ -201,6 +206,7 @@ namespace Freeworker
             list.Children.Add(Setting("图标和文字一起淡出","移开时跟随背景淡出，悬停时恢复清晰。",
                 Switch(app.Data.FadeContents,delegate{app.Data.FadeContents=!app.Data.FadeContents;app.ApplyGlass();Render();},"图标和文字一起淡出")));
             list.Children.Add(Setting("默认图标大小","移入分区，点左上角三横菜单 → 视图 → 图标大小。",sizes));
+            list.Children.Add(DesignControls(sample));
             scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             Ui.SlimScroll(scroll);return scroll;
         }
@@ -256,15 +262,19 @@ namespace Freeworker
                 Switch(app.Data.OnlyZones,app.ToggleIcons,"只显示分区")));
             list.Children.Add(Setting("自动对齐","拖边实时对齐，Alt 跳过。双击右边框对齐上方分区。",Switch(app.Data.Snap,delegate{app.Data.Snap=!app.Data.Snap;app.Schedule();Render();},"自动对齐")));
             list.Children.Add(Setting("桌面框选新建","只显示分区时，在桌面空白处按住左键拖动。",Switch(app.Data.DrawZone,delegate{app.Data.DrawZone=!app.Data.DrawZone;app.Schedule();Render();},"桌面框选新建")));
+            list.Children.Add(Setting("双击空白处隐藏图标","只显示分区时，双击桌面空白处进入纯壁纸模式，再次双击恢复。",Switch(app.Data.DoubleHide,delegate{app.Data.DoubleHide=!app.Data.DoubleHide;if(!app.Data.DoubleHide)app.SetQuiet(false);app.Schedule();Render();},"双击隐藏")));
             list.Children.Add(Setting("登录时启动","登录 Windows 后在后台恢复桌面分区。",
                 Switch(app.AutoStart,app.StartWithWindows,"登录时启动")));
             list.Children.Add(Setting("自动检查更新","每天首次启动时查询 GitHub，确认后才下载。",
                 Switch(app.Data.AutoCheck,delegate{app.Data.AutoCheck=!app.Data.AutoCheck;app.Schedule();Render();},"自动检查更新")));
             list.Children.Add(Setting("freeworker "+Upgrade.Current.ToString(3),"手动检查也会显示已跳过的版本。",Ui.Btn("检查更新",()=>app.CheckVersion(true))));
+            list.Children.Add(Setting("自动归类新桌面项目","未命中自定义规则时，按文件类型归类。",Switch(app.Data.AutoSort&&app.Data.GroupNew,app.ToggleAuto,"自动归类")));
+            list.Children.Add(RuleControls());
             list.Children.Add(Ui.Text("布局与数据",16,Ui.Ink,true).Margin(2,15,0,12));
             list.Children.Add(Setting("重新收录已移除的项目","让仍在桌面上的已移除项目再次参与自动归类。",
                 Ui.Btn("恢复收录  ("+app.Data.Excluded.Count+")",app.ResetExcluded,Ui.Pale,Ui.Accent,"#DFDEFF")));
             list.Children.Add(Setting("本地数据","布局和上一次自动备份保存在当前用户的应用数据目录。",Ui.Btn("打开目录",app.OpenData,Ui.Pale,Ui.Accent,"#DFDEFF")));
+
             scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             Ui.SlimScroll(scroll);return scroll;
         }
