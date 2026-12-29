@@ -32,7 +32,9 @@ namespace Freeworker
             var info=new BinInfo{size=(uint)Marshal.SizeOf(typeof(BinInfo))};
             return SHQueryRecycleBin(null,ref info)==0?(bool?)(info.count>0):null;
         }
-        internal static ImageSource BinImage(bool full){
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
+        static extern int SHDefExtractIcon(string file,int index,uint flags,out IntPtr large,IntPtr small,uint size);
+        internal static ImageSource BinImage(bool full,int pixels=64){
             IntPtr icon=IntPtr.Zero;
             try{
                 using(var key=Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon")){
@@ -41,7 +43,10 @@ namespace Freeworker
                     int sep=spec.LastIndexOf(','),index;
                     if(sep<=0||!int.TryParse(spec.Substring(sep+1),out index))return null;
                     string file=Environment.ExpandEnvironmentVariables(spec.Substring(0,sep).Trim().Trim('"'));
-                    if(!System.IO.Path.IsPathRooted(file)||file.StartsWith(@"\\")||ExtractIconEx(file,index,out icon,IntPtr.Zero,1)!=1||icon==IntPtr.Zero)return null;
+                    if(!System.IO.Path.IsPathRooted(file)||file.StartsWith(@"\\"))return null;
+                    if(SHDefExtractIcon(file,index,0,out icon,IntPtr.Zero,(uint)pixels)!=0||icon==IntPtr.Zero){
+                        if(ExtractIconEx(file,index,out icon,IntPtr.Zero,1)!=1||icon==IntPtr.Zero)return null;
+                    }
                     var result=Imaging.CreateBitmapSourceFromHIcon(icon,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
                     result.Freeze();return result;
                 }

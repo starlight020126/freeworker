@@ -68,8 +68,8 @@ namespace Freeworker{
         internal void SpaceMenu(Zone z,FrameworkElement at){
             var menu=Ui.Menu(at,true);
             menu.Items.Add(Ui.Item(Organizer.Mirror(z)?"粘贴到源文件夹":"粘贴到分区（仅添加图标）",()=>PasteFiles(z)));
-            menu.Items.Add(Ui.Item("撤销布局调整    Ctrl+Z",UndoLayout,history.Count>0));
-            menu.Items.Add(Ui.Item("搜索文件    Ctrl+F",FindItem));
+            menu.Items.Add(Ui.Item("撤销布局调整",UndoLayout,history.Count>0));
+            menu.Items.Add(Ui.Item("搜索文件",FindItem));
             menu.IsOpen=true;
         }
     }

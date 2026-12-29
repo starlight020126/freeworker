@@ -63,6 +63,18 @@ namespace Freeworker
                 FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
                 VerticalAlignment=VerticalAlignment.Center, TextTrimming=TextTrimming.CharacterEllipsis };
         }
+        public static Grid WithShadow(TextBlock label){
+            var layer=new Grid{SnapsToDevicePixels=true};
+            var copy=new TextBlock{IsHitTestVisible=false,Foreground=B("#A0101721"),
+                TextWrapping=label.TextWrapping,TextTrimming=label.TextTrimming,
+                TextAlignment=label.TextAlignment,LineHeight=label.LineHeight,Height=label.Height,
+                FontWeight=label.FontWeight,Margin=label.Margin,
+                HorizontalAlignment=label.HorizontalAlignment,VerticalAlignment=label.VerticalAlignment,
+                RenderTransform=new TranslateTransform(0,1)};
+            foreach(var property in new[]{TextBlock.TextProperty,TextBlock.FontSizeProperty,TextBlock.FontFamilyProperty})
+                copy.SetBinding(property,new System.Windows.Data.Binding(property.Name){Source=label});
+            Panel.SetZIndex(copy,-1);layer.Children.Add(label);layer.Children.Add(copy);return layer;
+        }
         public static TextBlock Glyph(string t,double size=16,string color=Ink)
         {
             var a=Text(t,size,color); a.FontFamily=Glyphs; a.HorizontalAlignment=HorizontalAlignment.Center;
@@ -204,7 +216,9 @@ namespace Freeworker
             w.WindowStyle=WindowStyle.None; w.ResizeMode=ResizeMode.NoResize; w.AllowsTransparency=true;
             w.Background=Brushes.Transparent; w.FontFamily=Font; w.UseLayoutRounding=true;
             w.Width=width;w.Height=height; w.Icon=Logo();w.WindowStartupLocation=WindowStartupLocation.CenterScreen;
+            w.SnapsToDevicePixels=true;
             TextOptions.SetTextFormattingMode(w,TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(w,TextRenderingMode.Grayscale);
         }
         public static Border Surface(UIElement content)
         {
@@ -226,6 +240,31 @@ namespace Freeworker
         }
     }
 
+    internal sealed class DesktopIcon:Image{
+        readonly IconLoader loader;
+        readonly string path;
+        internal string Request;
+        internal DesktopIcon(IconLoader owner,string file,int size){
+            loader=owner;path=file;Width=Height=size;
+            Stretch=Stretch.Uniform;HorizontalAlignment=HorizontalAlignment.Center;
+            UseLayoutRounding=SnapsToDevicePixels=true;
+            RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
+            Loaded+=delegate{RequestIcon(VisualTreeHelper.GetDpi(this).DpiScaleX);};
+        }
+        protected override void OnDpiChanged(DpiScale oldDpi,DpiScale newDpi){
+            base.OnDpiChanged(oldDpi,newDpi);
+            if(loader!=null&&IsLoaded)RequestIcon(newDpi.DpiScaleX);
+        }
+        internal static int Pixels(double size,double scale){
+            return Math.Max(32,Math.Min(256,(int)Math.Round(size*scale)));
+        }
+        void RequestIcon(double scale){
+            int pixels=Pixels(Width,scale);
+            string key=pixels+"\n"+path;
+            if(Request==key)return;
+            Request=key;loader.Get(path,this,pixels);
+        }
+    }
     internal sealed class IconLoader
     {
         readonly Dictionary<string, ImageSource> cache=new Dictionary<string,ImageSource>(StringComparer.OrdinalIgnoreCase);
@@ -239,7 +278,7 @@ namespace Freeworker
         }
         readonly List<WeakReference> bins=new List<WeakReference>();
         bool? binState;
-        bool checking;
+        bool checking;int binPixels=64;
         public void CheckBin(){
             bins.RemoveAll(w=>w.Target==null);
             if(checking||bins.Count==0)return;
@@ -248,29 +287,32 @@ namespace Freeworker
             wake.Set();
         }
         void RefreshBin(){
-            bool? state=null;ImageSource icon=null;
+            bool? state=null;ImageSource icon=null;int pixels=binPixels;
             try{
                 state=Shell.BinFull();
                 if(!state.HasValue||state!=binState){
-                    if(state.HasValue)icon=Shell.BinImage(state.Value);
-                    if(icon==null)icon=Shell.FileIcon(SystemItems.Bin,64);
+                    if(state.HasValue)icon=Shell.BinImage(state.Value,pixels);
+                    if(icon==null)icon=Shell.FileIcon(SystemItems.Bin,pixels);
                 }
             }catch{}
             dispatcher.BeginInvoke(new Action(delegate{
-                checking=false;
+                checking=false;if(pixels!=binPixels){binState=null;CheckBin();return;}
                 if(icon==null)return;
                 binState=state;cache[SystemItems.Bin]=icon;
                 foreach(var weak in bins){var image=weak.Target as Image;if(image!=null)image.Source=icon;}
             }));
         }
-        public void Get(string path, Image target)
+        public void Get(string path, DesktopIcon target,int pixels)
         {
             if(string.Equals(path,SystemItems.Bin,StringComparison.OrdinalIgnoreCase)){
-                bins.Add(new WeakReference(target));ImageSource current;
+                if(!bins.Any(w=>w.Target==target))bins.Add(new WeakReference(target));
+                if(pixels>binPixels){binPixels=pixels;binState=null;}
+                ImageSource current;
                 if(cache.TryGetValue(path,out current))target.Source=current;
                 else binState=null;
                 CheckBin();return;
             }
+            path=target.Request;
             ImageSource source; if(cache.TryGetValue(path,out source)){target.Source=source;return;}
             List<WeakReference> wait;
             if(!pending.TryGetValue(path,out wait))
@@ -294,14 +336,17 @@ namespace Freeworker
                 if(key==null){wake.WaitOne();continue;}
                 if(key==SystemItems.Bin){RefreshBin();continue;}
                 ImageSource source=null;
-                try { source=Shell.FileIcon(key,64); } catch {}
+                try {
+                    int i=key.IndexOf('\n');
+                    source=Shell.FileIcon(key.Substring(i+1),int.Parse(key.Substring(0,i)));
+                } catch {}
                 dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {
                     if(source!=null)
                     {
                         while(cachedPaths.Count>=MaxCached)cache.Remove(cachedPaths.Dequeue());
                         cachedPaths.Enqueue(key);
                         cache[key]=source;
-                        foreach(var weak in pending[key]) { var img=weak.Target as Image; if(img!=null)img.Source=source; }
+                        foreach(var weak in pending[key]) { var img=weak.Target as DesktopIcon; if(img!=null&&img.Request==key)img.Source=source; }
                     }
                     pending.Remove(key);
                 }));

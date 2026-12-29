@@ -6,8 +6,8 @@ using System.Windows;
 [assembly:AssemblyTitle("freeworker")]
 [assembly:AssemblyDescription("桌面分区与文件夹整理")]
 [assembly:AssemblyProduct("freeworker")]
-[assembly:AssemblyVersion("2.0.1.0")]
-[assembly:AssemblyFileVersion("2.0.1.0")]
+[assembly:AssemblyVersion("2.0.2.0")]
+[assembly:AssemblyFileVersion("2.0.2.0")]
 namespace Freeworker
 {
     internal static class Program
@@ -25,6 +25,7 @@ namespace Freeworker
                 using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\freeworker-show-54b99466a2d9"))
                 {
                     if(!first){signal.Set();return 0;}
+                    AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges",false);
                     var app=new Host(root,signal);
                     try{result=app.Run();pending=app.PendingUpgrade;}
                     finally

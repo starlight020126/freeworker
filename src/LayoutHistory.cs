@@ -10,8 +10,25 @@ namespace Freeworker{
         readonly List<string> history=new List<string>();
         readonly JavaScriptSerializer snapshots=new JavaScriptSerializer{MaxJsonLength=16777216};
         internal string ScenePath(int slot){return Path.Combine(folder,"scene-"+slot+".json");}
+        const int MaxBackups=2;
+        internal static string[] HistoryFiles(string dir){
+            if(!Directory.Exists(dir))return new string[0];
+            return Directory.GetFiles(dir,"layout-history-*.json").Where(p=>
+                System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(p),@"^layout-history-[0-9]{8}-[0-9]{6}-[0-9]{3}\.json$"))
+                .OrderByDescending(p=>p,StringComparer.Ordinal).ToArray();
+        }
+        internal static void TrimHistory(string dir){
+            try{
+                int kept=0;
+                foreach(var file in HistoryFiles(dir)){
+                    string warning;
+                    if(new LayoutStore(file).Load(out warning)==null)continue;
+                    if(++kept>MaxBackups)File.Delete(file);
+                }
+            }catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+        }
         internal string[] Backups(){
-            try{return Directory.GetFiles(folder,"layout-history-*.json").OrderByDescending(f=>f).Take(8).ToArray();}
+            try{return HistoryFiles(folder).Take(MaxBackups).ToArray();}
             catch{return new string[0];}
         }
         DateTime lastBackup;
@@ -30,7 +47,7 @@ namespace Freeworker{
                         Directory.CreateDirectory(dir);
                         string name="layout-history-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json";
                         using(var f=new StreamWriter(new FileStream(Path.Combine(dir,name),FileMode.CreateNew,FileAccess.Write)))f.Write(text);
-                        foreach(var file in Directory.GetFiles(dir,"layout-history-*.json").Where(p=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(p),@"^layout-history-\d{8}-\d{6}-\d{3}\.json$")).OrderByDescending(p=>p).Skip(8))File.Delete(file);
+                        TrimHistory(dir);
                     }catch(Exception e){System.Diagnostics.Debug.WriteLine(e);}
                 });
             }catch(Exception e){System.Diagnostics.Debug.WriteLine(e);}
@@ -44,21 +61,17 @@ namespace Freeworker{
         }
         void RestoreZones(Layout saved){
             displayPlans.Clear();ClearChoices();CancelDraw();renameRevision++;initial=false;
-            saved.Normalize();
+            saved.Normalize();DisplayArea.UpgradeLayout(saved,DisplayArea.All);
             Data.Zones=saved.Zones;Data.Managed=saved.Managed;Data.Excluded=saved.Excluded;Data.Rules=saved.Rules;
             var screens=Screens();foreach(var z in Data.Zones)Organizer.Clamp(z,screens,Data.BarHeight);
             Data.Hidden=false;SetQuiet(false);Update(true);Scan();
         }
-        internal readonly bool[] sceneKeys=new bool[4];
-        void EnableSceneKey(int slot){
-            if(!sceneKeys[slot]&&File.Exists(ScenePath(slot)))
-                sceneKeys[slot]=RegisterHotKey(hwnd,HotkeyId+1+slot,0x4003,(uint)(48+slot));
-        }
+
         internal void SaveScene(int slot){
             try{
                 string file=ScenePath(slot);
                 if(File.Exists(file)&&!Ask("用当前分区和布局覆盖已保存的场景？"))return;
-                new LayoutStore(file).Save(Data);EnableSceneKey(slot);hub.Render();
+                new LayoutStore(file).Save(Data);hub.Render();
             }catch(Exception e){Info("保存场景失败。"+e.Message);}
         }
         internal void LoadScene(string file,bool backup=false){

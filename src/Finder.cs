@@ -8,7 +8,7 @@ using System.Windows.Input;
 namespace Freeworker{
     internal sealed partial class Host{
         Window finder;
-        internal bool searchKey;
+
         static readonly int[] starts={45217,45253,45761,46318,46826,47010,47297,47614,48119,49062,49324,49896,50371,50614,50622,50906,51387,51446,52218,52698,52980,53689,54481};
         internal static string Initials(string name){
             var result=new StringBuilder();

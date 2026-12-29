@@ -2,22 +2,28 @@
 
 **给 Windows 桌面分区，文件留在原处。** 可以让新文件自动归类，也可以自己拖放，或把常用文件夹的内容放在桌面上。鼠标移开时分区淡出，移回来就能看清图标和名称。
 
-[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[**安装版 MSI**](https://github.com/starlight020126/freeworker/releases/download/v2.0.1/freeworker-2.0.1-setup.msi)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
+[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[**安装版 MSI**](https://github.com/starlight020126/freeworker/releases/download/v2.0.2/freeworker-2.0.2-setup.msi)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
 
 ![freeworker 桌面工作台与分区列表](docs/images/desktop.png)
 
-## 2.0.1 · 桌面搜索、场景与布局恢复
+## 2.0.2 · 双屏显示与布局备份
 
-按 **Ctrl + Alt + F**，输入文件名或常用汉字的拼音首字母。按 Enter 打开文件，Ctrl + Enter 在资源管理器里定位。
+分区按所在屏幕的缩放比例绘制图标和文字。跨屏拖动时会重新请求适合目标屏幕的图标尺寸。已验证 80 组模拟双屏布局，实体 2K 双屏的清晰度仍待实机验证。
 
-- 在「场景与备份」保存工作、游戏和自定义布局，用 Ctrl + Alt + 1、2、3 切换。Ctrl + Z 撤销布局调整，最多 16 步。自动备份最多保留 8 份。
+> **升级前请注意**　首次运行 2.0.2 会清理较早的自动布局备份，只保留最近两份。如需保留旧记录，请提前通过「偏好设置 → 打开目录」把需要的 layout-history 文件复制到其他目录。手动场景和导出文件单独保留。
+
+## 桌面搜索与场景切换
+
+双击托盘图标，点击 **搜索桌面**，输入文件名或常用汉字的拼音首字母。按 Enter 打开文件，Ctrl + Enter 在资源管理器里定位。
+
+- 在「场景与备份」保存工作、游戏和自定义布局，点击「切换」应用已保存的场景。点击「撤销布局」可回退最近 16 步布局调整。freeworker 不再注册全局快捷键。
 - 开启「只显示分区」后，双击桌面空白处隐藏分区和散放图标，再次双击恢复。双击分区内空白处仍可折叠或展开。
 - 按方向键或 Home、End 选择图标，按住 Shift 连选。桌面空位不足时，分区外的图标会分页。
 - 可在「偏好设置」按扩展名分配文件。未设置规则时，新下载的文件默认留在分区外。
 
 ![保存工作、游戏和自定义桌面布局](docs/images/scenes.png)
 
-**复制和剪切**　粘贴到普通分区只调整图标，复制会保留原分区的引用。粘贴到真实文件夹或关联目录会操作磁盘上的文件。Ctrl + Z 仅撤销布局调整，无法撤销磁盘操作。
+**复制和剪切**　粘贴到普通分区只调整图标，复制会保留原分区的引用。粘贴到真实文件夹或关联目录会操作磁盘上的文件。「撤销布局」仅恢复布局，无法撤销磁盘操作。
 
 ## Delete 与回收站
 
@@ -77,7 +83,7 @@
 2. 桌面项目会自动分组。拖标题移动，拖四条边或四个角调整尺寸。双击图标即可打开原文件。
 3. 双击居中的名称改名，按回车保存，按 Esc 取消。分区名和磁盘上的文件夹名相互独立。
 
-> **刚打开，原来的桌面图标去哪了？** 默认开启「只显示分区」，有内容的分区显示时会暂时收起 Windows 原图标。按 **Ctrl + Alt + Q** 切回原桌面，再按一次返回分区。在「偏好设置」里关闭该选项，可以同时显示两者。程序不会为整理桌面而搬移或删除你的原文件。
+> **刚打开，原来的桌面图标去哪了？** 默认开启「只显示分区」，有内容的分区显示时会暂时收起 Windows 原图标。点击管理窗口左下角「切回原桌面」，再点「显示分区」返回。在「偏好设置」里关闭该选项，可以同时显示两者。程序不会为整理桌面而搬移或删除你的原文件。
 
 **关闭管理窗口后，程序仍在运行。** 双击托盘图标可回到管理界面。需要完全退出时，右键托盘图标，选择「退出 freeworker」。程序会尝试恢复运行前的图标显示状态。
 
@@ -104,7 +110,7 @@
 | 左上角三横菜单 → 视图 → 图标大小 | 六档可选，也可跟随全局 |
 | 普通滚轮、Page Up / Page Down | 滚动浏览、超过 96 项时翻页 |
 | F5 | 刷新图标和目录 |
-| Ctrl + Alt + Q | 切换分区与原桌面。快捷键被占用时可用托盘菜单 |
+| 管理窗口左下角或托盘菜单 | 切换分区与原桌面 |
 
 ![直接编辑分区标题](docs/images/rename.png)
 
@@ -121,7 +127,7 @@
 
 ## 下载校验与兼容性
 
-当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v2.0.1)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
+当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v2.0.2)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
 
 ```powershell
 Get-FileHash .\freeworker.exe -Algorithm SHA256
@@ -140,10 +146,10 @@ Get-FileHash .\freeworker.exe -Algorithm SHA256
 
 程序输出到 `build\freeworker.exe`。测试需要交互式 Windows 桌面，会短暂出现托盘图标。请先阅读[构建与测试说明](docs/BUILD.md)。
 
-- [从 1.0 到 2.0.1 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
+- [从 1.0 到 2.0.2 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
 - [版本记录](CHANGELOG.md)列出各版本改动。早期提交按保存下来的五份源码快照整理，提交时间代表归档入库时间。
 - [MIT 许可证](LICENSE)允许使用、修改和分发，包括商用。请保留版权和许可声明。欢迎通过 Issues 和 Pull Requests 反馈或贡献。
 
 ---
 
-**English** · A portable Windows desktop organizer with automatic grouping, manual pinning, live folder views and hover transparency. The current interface is in Simplified Chinese. [Download freeworker](https://github.com/starlight020126/freeworker/releases/latest) or build with Windows PowerShell and .NET Framework 4.8. Press **Ctrl + Alt + Q** to switch back to the original desktop. Exit from the system tray to restore the previous icon visibility.
+**English** · A portable Windows desktop organizer with automatic grouping, manual pinning, live folder views and hover transparency. The current interface is in Simplified Chinese. [Download freeworker](https://github.com/starlight020126/freeworker/releases/latest) or build with Windows PowerShell and .NET Framework 4.8. Use the tray menu to restore the original desktop. No global shortcuts are registered. Exit from the system tray to restore the previous icon visibility.

@@ -90,20 +90,24 @@ namespace Freeworker {
             return box;
         }
         void FinishMove(){
+            var device=DisplayArea.Actual(this);
+            if(device.IsEmpty){ApplyPosition();return;}
+            monitor=DisplayArea.Containing(device);
+            var pos=monitor.ToLayout(device.Location);
+            var area=monitor.Work;
+            var target=new Rect(pos.X,pos.Y,zone.Width,Height);
             if(host.Data.Snap&&!AltHeld()){
-                var area=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+16));
-                if(area.Width>0){
-                    var target=SnapTo(host.Data,zone,new Rect(Left,Top,Width,Height),area);
-                    if(target.Left!=Left)Left=target.Left;
-                    var above=host.Data.Zones.Where(z=>z!=zone&&Math.Abs(z.Left-Left)<=2&&z.Top<target.Top)
-                        .OrderByDescending(z=>z.Top).FirstOrDefault();
-                    if(above!=null){
-                        double gap=target.Top-above.Top-(above.Collapsed?host.Data.BarHeight:above.Height);
-                        if(gap>=-2&&gap<=24&&above.Left+above.Width-Left>=244)Width=above.Left+above.Width-Left;
-                    }
-                    if(target.Top!=Top&&(Math.Abs(target.Top-zone.Top)>0.5||Math.Abs(Top-zone.Top)>4))Top=target.Top;
+                target=SnapTo(host.Data,zone,target,area);
+                var above=host.Data.Zones.Where(z=>z!=zone&&Math.Abs(z.Left-target.Left)<=2&&z.Top<target.Top&&area.Contains(z.Left+6,z.Top+6))
+                    .OrderByDescending(z=>z.Top).FirstOrDefault();
+                if(above!=null){
+                    double gap=target.Top-above.Top-(above.Collapsed?host.Data.BarHeight:above.Height);
+                    if(gap>=-2&&gap<=24&&above.Left+above.Width-target.Left>=244)target.Width=above.Left+above.Width-target.Left;
                 }
             }
+            deskX=Math.Max(area.Left,Math.Min(area.Right-target.Width,target.Left));
+            deskY=Math.Max(area.Top,Math.Min(area.Bottom-target.Height,target.Top));
+            Width=target.Width;
             SavePosition();
             if(host.Data.Snap&&!AltHeld())host.FitStack(zone);
         }
@@ -139,8 +143,9 @@ namespace Freeworker {
         readonly DispatcherTimer drawTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
         bool down,manual;
         Point? origin;
-        Rect workArea;
+        Rect workArea;DisplayArea drawScreen;
         Window outline,shield;
+        readonly System.Collections.Generic.List<Window> otherLayers=new System.Collections.Generic.List<Window>();
         Window offer;
         Button createButton;
         void SyncDrawTimer(){
@@ -152,6 +157,8 @@ namespace Freeworker {
         }
         void CancelDraw(){
             origin=null;manual=false;SyncDrawTimer();
+            var extras=otherLayers.ToArray();otherLayers.Clear();
+            foreach(var extra in extras)extra.Close();
             if(outline!=null){outline.Close();outline=null;}
             if(shield!=null){shield.Close();shield=null;}
             if(offer!=null){var old=offer;offer=null;createButton=null;old.Close();}
@@ -160,12 +167,18 @@ namespace Freeworker {
             var win=new Window{WindowStyle=WindowStyle.None,AllowsTransparency=true,ResizeMode=ResizeMode.NoResize,
                 Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Left=r.Left,Top=r.Top,
                 Width=r.Width,Height=r.Height,Content=child};
-            win.Show();return win;
+            var screen=DisplayArea.At(new Point(r.Left+r.Width/2,r.Top+r.Height/2));
+            screen.Place(win,r);win.Show();screen.Place(win,r);return win;
         }
+        static Point MousePosition(){var m=System.Windows.Forms.Cursor.Position;return new Point(m.X,m.Y);}
         public void StartDrawing(){
             if(Data.Locked){Info("请先解锁布局。");return;}
             CancelDraw();hub.Hide();manual=true;SyncDrawTimer();
-            var screens=Screens();Rect all=screens.Aggregate((a,b)=>Rect.Union(a,b));
+            Rect all=DisplayArea.AtPixel(MousePosition()).Work;
+            foreach(var d in DisplayArea.All.Where(item=>item.Work!=all)){
+                var extra=Layer(d.Work,Ui.Box(null,"#240C1636",0));
+                extra.Cursor=Cursors.Cross;otherLayers.Add(extra);
+            }
             var panel=Ui.Box(Ui.Box(Ui.Text("按住左键框选分区   ·   Esc 取消",15,"White",true),"#E01D2340",8,14).Center(),"#240C1636");
             shield=Layer(all,panel);shield.Cursor=Cursors.Cross;shield.Activate();down=false;
         }
@@ -194,14 +207,15 @@ namespace Freeworker {
 
             if(!manual&&!origin.HasValue&&!start)return;
             if(Quitting||(manual&&Data.Locked)||(!manual&&(!HidingIcons||Data.Hidden))||(GetAsyncKeyState(27)&0x8000)!=0||
-                (manual&&shield!=null&&!shield.IsActive)){if(manual||origin.HasValue)CancelDraw();return;}
+                (manual&&shield!=null&&!shield.IsActive&&!otherLayers.Any(layer=>layer.IsActive))){if(manual||origin.HasValue)CancelDraw();return;}
             if(!origin.HasValue&&!start)return;
             var mouse=System.Windows.Forms.Cursor.Position;
-            double scale=HwndSource.FromHwnd(hwnd).CompositionTarget.TransformFromDevice.M11;
-            var here=new Point(mouse.X*scale,mouse.Y*scale);
+            var physical=new Point(mouse.X,mouse.Y);
+            if(start||drawScreen==null)drawScreen=DisplayArea.AtPixel(physical);
+            var here=drawScreen.ToLayout(physical);
             if(start){
                 if(!manual&&(!Shell.IsDesktop(GetAncestor(WindowFromPoint(mouse),2))||(Keyboard.Modifiers&~(ModifierKeys.Control|ModifierKeys.Shift))!=0))return;
-                workArea=Screens().FirstOrDefault(a=>a.Contains(here));
+                workArea=drawScreen.Work;if(!workArea.Contains(here))return;
                 if(workArea.Width<=0)return;
                 origin=here;
                 if(!manual){
@@ -236,7 +250,7 @@ namespace Freeworker {
                     var frame=Ui.Box(label,"#494C79DB",6);frame.BorderBrush=Ui.B("#C8E6FF");frame.BorderThickness=new Thickness(2);
                     outline=Layer(rect,frame);
                 }
-                outline.Left=rect.Left;outline.Top=rect.Top;outline.Width=rect.Width;outline.Height=rect.Height;
+                drawScreen.Place(outline,rect);
                 ((TextBlock)((Border)outline.Content).Child).Text=manual?Math.Round(rect.Width)+" × "+Math.Round(rect.Height):"";
                 if(!outline.IsVisible)outline.Show();return;
             }
@@ -256,7 +270,14 @@ namespace Freeworker {
         void OfferDraw(Rect rect){
             CancelDraw();
             var screens=Screens();
-            Rect all=screens.Aggregate((a,b)=>Rect.Union(a,b));
+            Rect all=DisplayArea.At(new Point(rect.Left+rect.Width/2,rect.Top+rect.Height/2)).Work;
+            foreach(var d in DisplayArea.All.Where(item=>item.Work!=all)){
+                var extra=Layer(d.Work,Ui.Box(null,"#01000000",0));
+                extra.PreviewMouseDown+=delegate(object sender,MouseButtonEventArgs e){
+                    e.Handled=true;down=e.ChangedButton==MouseButton.Left;CancelDraw();
+                };
+                otherLayers.Add(extra);
+            }
             var surface=new Canvas{Background=Ui.B("#01000000")};
             var win=Layer(all,surface);offer=win;
             var cursor=System.Windows.Forms.Cursor.Position;

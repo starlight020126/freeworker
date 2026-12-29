@@ -2,7 +2,7 @@
 
 freeworker 把 Windows 桌面上的项目整理到可移动、可折叠的分区里。设计时首先确定了一条规则，**拖到普通分区空白处只改变图标的归属和顺序，拖进真实文件夹或回收站会操作原件**。这条规则也决定了自动归类如何处理手动操作、关联目录断开时显示什么，以及退出时怎样恢复原桌面。
 
-本文按版本回顾主要改动，再以 2.0.1 的源码说明各部分如何配合。想先看运行效果，可以直接从下面的构建与测试开始。
+本文按版本回顾主要改动，再以 2.0.2 的源码说明各部分如何配合。想先看运行效果，可以直接从下面的构建与测试开始。
 
 ## 从源码构建
 
@@ -41,11 +41,17 @@ freeworker 把 Windows 桌面上的项目整理到可移动、可折叠的分区
 
 1.5 在 ZoneWindow 中把临时预览和持久化的 Collapsed 字段分开。进入和离开分别等待 180 和 280 毫秒。编辑、菜单与拖动期间延后收回。Ui.ApplyFonts 从本机可用字体里选择中英文字体，标题默认继承界面设置。界面测试覆盖临时展开时的布局保持、单击与双击、字体切换和保存。
 
+## 2.0.2 双屏显示与备份保留规则
+
+- [DisplayArea.cs](../src/DisplayArea.cs) 用每块屏幕的工作区和 DPI 换算布局单位与物理像素。主屏和副屏缩放比例不同时，旧布局首次加载会按原有物理位置迁移。已迁移的布局会写入标记，避免再次换算。
+- [Ui.cs](../src/Ui.cs) 中的 DesktopIcon 根据当前 DPI 和图标显示尺寸请求像素，缓存键包含文件路径和像素尺寸。跨屏时旧请求晚到也不会覆盖新图标。文字与阴影分层绘制。
+- 自动布局备份只保留最近两份。清理按自动生成的文件名格式筛选并检查可读性，手动场景、导出布局及系统恢复副本单独保存。管理窗口和托盘提供搜索、切换与撤销入口，不再注册全局快捷键。
+
 ## 2.0.1 桌面交互、资源占用与恢复
 
 - [FileCommands.cs](../src/FileCommands.cs) 使用 Windows 文件剪贴板。粘贴到普通分区时，复制会增加一个引用，剪切会切换归属。目标为真实文件夹或关联目录时交给 Windows 处理磁盘操作。
-- [LayoutHistory.cs](../src/LayoutHistory.cs) 保存 16 步会话历史和最多 8 份自动备份。恢复时只取分区、归类规则和引用。场景中的路径指向原文件，场景本身不存储文件内容。
-- [Finder.cs](../src/Finder.cs) 对当前桌面和分区项目按名称、首字母和字符顺序匹配。快捷键注册失败时可从托盘或工作台打开。场景快捷键只在保存场景后注册。
+- [LayoutHistory.cs](../src/LayoutHistory.cs) 在 2.0.1 中保存 16 步会话历史和最多 8 份自动备份，2.0.2 将自动备份上限改为 2 份。恢复时只取分区、归类规则和引用。场景中的路径指向原文件，场景本身不存储文件内容。
+- [Finder.cs](../src/Finder.cs) 对当前桌面和分区项目按名称、首字母和字符顺序匹配。当前版本可从托盘或工作台打开。
 - [Loose.cs](../src/Loose.cs) 将同列相邻的图标放进共享窗口，保留独立的点击、框选、右键和键盘焦点。使用软件绘制静态图标列，减少渲染缓冲占用。位置不足时预留翻页控件，翻页后清空选区。
 - [FolderTracking.cs](../src/FolderTracking.cs) 合并目录通知，按屏幕工作区组合记录运行期间的布局。[PinIdentity.cs](../src/PinIdentity.cs) 对手动固定项的同盘移动核对卷、文件编号与创建时间。无法确定唯一匹配时不猜测路径。
 
@@ -95,7 +101,7 @@ UiTests.cs 验证 Ctrl 切换、反向 Shift 范围、框选命中与落空，�
 
 [Program.cs](../src/Program.cs) 在 STA 主线程启动 WPF。会话内的命名互斥量保证单实例，重复运行时通过事件通知现有进程打开管理窗口。登录启动会传入 `--background`，首次没有可用布局时仍显示管理窗口。
 
-[Host.cs](../src/Host.cs) 管理应用生命周期、托盘、快捷键、扫描和保存。WPF 负责绘制管理窗口与各个分区。Windows Forms 提供托盘图标、屏幕工作区和文件夹选择器。两者都能通过系统自带的程序集使用。
+[Host.cs](../src/Host.cs) 管理应用生命周期、托盘、扫描和保存。WPF 负责绘制管理窗口与各个分区。Windows Forms 提供托盘图标、屏幕工作区和文件夹选择器。两者都能通过系统自带的程序集使用。
 
 | 需要改动的功能 | 阅读入口 |
 | --- | --- |
@@ -105,7 +111,7 @@ UiTests.cs 验证 Ctrl 切换、反向 Shift 范围、框选命中与落空，�
 | 分区绘制、拖放、标题编辑、缩放和透明度 | [ZoneWindow.cs](../src/ZoneWindow.cs)、[PinDrop.cs](../src/PinDrop.cs)、[InlineTitle.cs](../src/InlineTitle.cs)、[ResizeBounds.cs](../src/ResizeBounds.cs)、[ZoneGlass.cs](../src/ZoneGlass.cs) |
 | 系统图标、文件打开与定位、窗口层级 | [Shell.cs](../src/Shell.cs)、[SystemItems.cs](../src/SystemItems.cs)、[DesktopMode.cs](../src/DesktopMode.cs) |
 
-每个 `Zone` 对应一个 `ZoneWindow`。`Host.Update` 对照当前布局新建、刷新或关闭窗口。管理窗口可以独立隐藏。`Host` 只在显式退出时关闭应用，并在退出前停止扫描计时器、写入待保存的布局、尝试恢复图标、释放热键和托盘资源。
+每个 `Zone` 对应一个 `ZoneWindow`。`Host.Update` 对照当前布局新建、刷新或关闭窗口。管理窗口可以独立隐藏。`Host` 只在显式退出时关闭应用，并在退出前停止扫描计时器、写入待保存的布局、尝试恢复图标、释放托盘资源。
 
 ### 一份文件从发现到移除
 
@@ -181,6 +187,7 @@ UiTests.cs 验证 Ctrl 切换、反向 Shift 范围、框选命中与落空，�
 
 | 测试 | 主要检查 |
 | --- | --- |
+| [DisplayTests](../tests/DisplayTests.cs) | 80 组双屏几何与缩放组合、旧布局迁移、自动备份上限和热键检查 |
 | [GuardTests](../tests/GuardTests.cs) | 用临时窗口连续验证三次主进程异常结束后的恢复 |
 | [PerformanceTests](../tests/PerformanceTests.cs) | 96 个图标的创建开销、5000 个桌面路径的分页及 10000 个分区路径的首屏绘制 |
 | [ModelTests](../tests/ModelTests.cs) | 中文路径、字段默认值、重复记录、JSON 往返、备份恢复、可见目录项 |
@@ -199,7 +206,7 @@ UiTests.cs 验证 Ctrl 切换、反向 Shift 范围、框选命中与落空，�
 .\build\UiTests.exe --background
 ```
 
-`UiTests` 会短暂创建透明窗口和托盘图标，并尝试注册快捷键。它通过模拟指针位置和 WPF 路由事件验证拖动，不移动真实鼠标。预览图由测试窗口内容渲染。`DesktopTests` 和 `UiTests` 都使用模拟的图标开关，`ShellTests` 只查询实际图标状态。自动化结果无法覆盖真实 Explorer 的所有切换行为。
+`UiTests` 会短暂创建透明窗口和托盘图标。它通过模拟指针位置和 WPF 路由事件验证拖动，不移动真实鼠标。预览图由测试窗口内容渲染。`DesktopTests` 和 `UiTests` 都使用模拟的图标开关，`ShellTests` 只查询实际图标状态。自动化结果无法覆盖真实 Explorer 的所有切换行为。
 
 **排查问题时先缩小范围。** 文件被重复收录时，先在 `Organizer.Sync` 检查 `Managed`、`Excluded` 和各分区的 `Paths`。缩放异常时，先运行 `ResizeTests` 排查几何计算，再看 `UiTests.cs` 中的 `VerifyGrips` 如何检查命中区域和坐标换算。改名时丢字可从 `VerifyInlineTitle` 入手，它会在输入后主动刷新窗口，并检查提交前后的标题。
 
@@ -218,7 +225,7 @@ if ($LASTEXITCODE -eq 0) {
 
 ## 兼容性与手动验证
 
-现有验证环境为 Windows 10 22H2。Windows 11 和 Wallpaper Engine 的播放、暂停、交互策略尚未实机联测。程序使用系统 DPI 感知，多屏缩放比例不同时可能出现清晰度差异。关联文件夹采用定时读取，大目录和网络盘的更新延迟可能超过一个扫描周期。
+现有验证环境为 Windows 10 22H2。Windows 11 和 Wallpaper Engine 的播放、暂停、交互策略尚未实机联测。已在 1080p、125% 缩放的单屏环境核对窗口的 PerMonitorV2 模式。双屏布局已做坐标模拟，仍需在实体 2K 双屏上验证视觉效果。关联文件夹采用定时读取，大目录和网络盘的更新延迟可能超过一个扫描周期。
 
 建议在独立的测试桌面上补充以下操作，并记录系统版本、显示器缩放和复现步骤。
 

@@ -19,7 +19,7 @@ namespace Freeworker
     internal sealed partial class Host:Application
     {
         public Layout Data;
-        public bool Quitting,Hotkey;
+        public bool Quitting;
         readonly DesktopMode desktop;
         public bool HidingIcons {get{return desktop.Owns;}}
         bool soloActive, modeWarning;
@@ -39,9 +39,7 @@ namespace Freeworker
         readonly EventWaitHandle showEvent;
         RegisteredWaitHandle waitHandle;
         IntPtr hwnd;
-        const int HotkeyId=0x3814;
-        [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr hwnd,int id,uint modifiers,uint key);
-        [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr hwnd,int id);
+
         internal Func<List<string>> ScanDesktop=DesktopScan.Files;
         public Host(string settingsFolder,EventWaitHandle signal,DesktopMode icons=null)
         {
@@ -69,7 +67,8 @@ namespace Freeworker
                     warning+=" 已从自动备份恢复布局，原文件不变。";break;
                 }
             }
-            if(initial)Data=new Layout();
+            if(initial)Data=new Layout();else TrimHistory(folder);
+            DisplayArea.UpgradeLayout(Data,DisplayArea.All);
             Ui.ApplyFonts(Data);
             foreach(var z in Data.Zones)Organizer.Clamp(z,Screens(),Data.BarHeight);
             if(args.Args.Contains("--align-column")&&Data.Snap&&!Data.Locked&&Data.Zones.Count>0){
@@ -77,15 +76,13 @@ namespace Freeworker
             }
             displayKey=ScreenKey(Screens());hub=new Hub(this);MainWindow=hub;
             hwnd=new WindowInteropHelper(hub).EnsureHandle();
-            HwndSource.FromHwnd(hwnd).AddHook(Messages);
-            Hotkey=RegisterHotKey(hwnd,HotkeyId,0x4003,0x51);
-            searchKey=RegisterHotKey(hwnd,HotkeyId+1,0x4003,0x46);
-            for(int n=1;n<=3;n++)EnableSceneKey(n);
+
             MakeTray();
 #if !TESTING
             drawTimer.Tick+=DrawTick;
 #endif
             waitHandle=ThreadPool.RegisterWaitForSingleObject(showEvent,delegate {Dispatcher.BeginInvoke(new Action(ShowHub));},null,-1,false);
+            hub.DpiChanged+=delegate{ScreenChanged();};
             SystemEvents.DisplaySettingsChanged+=OnDisplay;
             if(HidingIcons)RestoreIcons();
             Update(false);
@@ -99,35 +96,26 @@ namespace Freeworker
             CheckVersion(false);
 #endif
         }
-        public static Rect[] Screens()
-        {
-            var main=Forms.Screen.PrimaryScreen.WorkingArea;
-            Rect primary=SystemParameters.WorkArea;
-            double fac=main.Width>0?primary.Width/main.Width:1;
-            return Forms.Screen.AllScreens.OrderByDescending(s=>s.Primary).Select(s=>{
-                var r=s.WorkingArea; return new Rect(r.X*fac,r.Y*fac,r.Width*fac,r.Height*fac);
-            }).ToArray();
-        }
-        void OnDisplay(object sender,EventArgs e)
-        {
-            Dispatcher.BeginInvoke(new Action(delegate{
-                var areas=Screens();AdjustDisplays(areas);
-                if(hub.IsVisible && !areas.Any(a=>a.Contains(hub.Left+48,hub.Top+36)))
-                {hub.Left=areas[0].Left+22;hub.Top=areas[0].Top+22;}
+        public static Rect[] Screens(){return DisplayArea.All.Select(d=>d.Work).ToArray();}
+        bool displayPending;
+        internal void ScreenChanged(){
+            if(displayPending||Quitting)return;
+            displayPending=true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+                displayPending=false;
+                var old=DisplayArea.All;
+                if(Quitting||!DisplayArea.Refresh())return;
+                CancelDraw();
+                var areas=Screens();AdjustDisplays(areas,old);
+                if(hub.IsVisible&&!DisplayArea.All.Any(d=>d.Pixels.IntersectsWith(DisplayArea.Actual(hub))))
+                    DisplayArea.All[0].Place(hub,new Rect(areas[0].Left+22,areas[0].Top+22,hub.Width,hub.Height));
                 Update(true);
             }));
         }
-        IntPtr Messages(IntPtr w,int message,IntPtr a,IntPtr b,ref bool handled)
-        {
-            if(message==0x312 && a.ToInt32()==HotkeyId)
-            {handled=true;Dispatcher.BeginInvoke(new Action(ToggleHidden));}
-            if(message==0x312&&a.ToInt32()==HotkeyId+1){handled=true;Dispatcher.BeginInvoke(new Action(FindItem));}
-            if(message==0x312&&a.ToInt32()>HotkeyId+1&&a.ToInt32()<=HotkeyId+4){
-                int index=a.ToInt32()-HotkeyId-1;handled=true;
-                Dispatcher.BeginInvoke(new Action(()=>LoadScene(ScenePath(index))));
-            }
-            return IntPtr.Zero;
+        void OnDisplay(object sender,EventArgs e){
+            Dispatcher.BeginInvoke(new Action(ScreenChanged));
         }
+
         void MakeTray()
         {
             trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
@@ -191,9 +179,9 @@ namespace Freeworker
             syncTimer.Stop();
             if(HidingIcons)RestoreIcons(true);
             Flush();
-            for(int n=1;n<=4;n++)UnregisterHotKey(hwnd,HotkeyId+n);
+
             StopWatching();
-            if(Hotkey)UnregisterHotKey(hwnd,HotkeyId);
+
             if(tray!=null){tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Dispose();}
             if(trayIcon!=null)trayIcon.Dispose();
             base.OnExit(e);

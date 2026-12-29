@@ -32,6 +32,7 @@ namespace Freeworker{
             if(i>=runs.Count){
                 win=new Window{ShowActivated=false,ShowInTaskbar=false,Content=new Canvas()};
                 Ui.WindowBase(win,first.Width,first.Height);win.WindowStartupLocation=WindowStartupLocation.Manual;
+                win.DpiChanged+=delegate{ScreenChanged();};
                 win.SourceInitialized+=delegate{
                     Shell.Attach(win);
                     // Static columns need no dedicated hardware rendering buffers.
@@ -46,18 +47,22 @@ namespace Freeworker{
                 runs.Add(win);
             }else win=runs[i];
             double height=rows*(first.Height+4)-4;
-            if(win.Width!=first.Width)win.Width=first.Width;
-            if(win.Height!=height)win.Height=height;
-            if(win.Left!=first.Left)win.Left=first.Left;
-            if(win.Top!=first.Top)win.Top=first.Top;
+            var bounds=new Rect(first.Left,first.Top,first.Width,height);
+            var screen=DisplayArea.At(new Point(first.Left+first.Width/2,first.Top+first.Height/2));
+            var previous=win.Tag as Tuple<DisplayArea,Rect>;
+            if(previous==null||previous.Item1!=screen||previous.Item2!=bounds){
+                screen.Place(win,bounds);
+                win.Tag=Tuple.Create(screen,bounds);
+            }
+            if(!quiet&&!win.IsVisible){win.Show();screen.Place(win,bounds);}
             return win;
         }
         Border LooseTile(string file,int size){
-            var img=new Image{Width=size,Height=size};Icons.Get(file,img);
+            var img=new DesktopIcon(Icons,file,size);
             var name=Ui.Text(DesktopScan.Label(file),12,"White").Margin(4,5,4,0);
             name.TextWrapping=TextWrapping.Wrap;name.TextAlignment=TextAlignment.Center;name.Height=34;
-            name.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=3,ShadowDepth=1,Opacity=1};
-            var tile=Ui.Box(Ui.Col(img,name),"#01000000",5);tile.ToolTip=file;tile.Focusable=true;
+
+            var tile=Ui.Box(Ui.Col(img,Ui.WithShadow(name)),"#01000000",5);tile.ToolTip=file;tile.Focusable=true;
             WireChoice(null,tile,name,file,()=>tile.Focus(),()=>Open(file,false));
             tile.MouseRightButtonUp+=delegate(object s,MouseButtonEventArgs e){
                 tile.Focus();e.Handled=true;FileMenu(null,file,tile,true);

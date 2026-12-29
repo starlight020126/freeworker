@@ -23,7 +23,7 @@ namespace Freeworker
                 "拖标题移动，双击名称改名，回车保存，Esc 取消。双击空白处折叠或展开。\n\n"+
                 "拖左右边改宽度，拖上下边改高度，拖四角同时缩放。\n\n"+
                 "移入分区，点左上角三横菜单 → 视图 → 图标大小。选「跟随全局」可恢复默认大小。\n\n"+
-                (Hotkey?"Ctrl + Alt + Q 切换显示。":"快捷键 Ctrl + Alt + Q 被占用，请使用托盘菜单。")+
+                "在管理窗口切换原桌面或分区。可在「场景与备份」中切换布局。"+
                 "关闭管理窗口后，双击托盘图标或重新运行程序即可打开。");
         }
         string PickFolder(string text)
@@ -179,7 +179,7 @@ namespace Freeworker
                 if(!Ask((warning==null?"":warning+"\n\n")+"用选定的 "+layout.Zones.Count+" 个分区替换当前布局？\n请只导入可信的布局文件，导入时会读取其中引用的图标和目录。"))return;
                 Directory.CreateDirectory(folder);
                 new LayoutStore(Path.Combine(folder,"before-import.json")).Save(Data);
-                Remember();Data=layout;Ui.ApplyFonts(Data);hub.FontFamily=Ui.Font;Data.Hidden=false;initial=false;
+                Remember();DisplayArea.UpgradeLayout(layout,DisplayArea.All);Data=layout;Ui.ApplyFonts(Data);hub.FontFamily=Ui.Font;Data.Hidden=false;initial=false;
                 foreach(var z in Data.Zones)Organizer.Clamp(z,Screens(),Data.BarHeight);
                 Update(true);Scan();
             }catch(Exception ex){Info("导入失败。\n"+ex.Message);}

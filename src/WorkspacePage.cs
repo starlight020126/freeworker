@@ -12,7 +12,7 @@ namespace Freeworker{
             hero.Children.Add(new Border{Background=Scenery.Art(1),CornerRadius=new CornerRadius(12)});
             hero.Children.Add(new Border{Background=new LinearGradientBrush(Ui.B("#FA103B3C").Color,Ui.B("#10133549").Color,0),CornerRadius=new CornerRadius(12)});
             var title=Ui.Col(Ui.Text("桌面工作台",23,"White",true),
-                Ui.Text(app.searchKey?"Ctrl + Alt + F  随时搜索文件与应用":"Ctrl + F  搜索文件与应用",13,"#DEEFEB").Margin(0,7));
+                Ui.Text("按名称或拼音首字母搜索文件与应用",13,"#DEEFEB").Margin(0,7));
             title.VerticalAlignment=VerticalAlignment.Center;
             var search=Ui.Btn(Ui.Row(Ui.Glyph("\uE721",15,Ui.Accent),Ui.Text("搜索桌面",14,Ui.Ink,true).Margin(9)),app.FindItem,"White",Ui.Ink,Ui.Pale,38,16);
             var group=Ui.Row(Ui.Btn("撤销布局",app.UndoLayout,"#B6133238","White","#D8143C44",38,14).Margin(0,0,8),search);
@@ -30,14 +30,14 @@ namespace Freeworker{
                 var picture=new Border{Width=100,Height=56,CornerRadius=new CornerRadius(6),Background=Scenery.Art(i)};
                 var save=Ui.Btn(exists?"覆盖保存":"保存当前布局",()=>app.SaveScene(slot),Ui.Pale,Ui.Accent);
                 var use=Ui.MainBtn("切换",()=>app.LoadScene(path));use.IsEnabled=exists;
-                var words=Ui.Col(Ui.Text(titles[i],16,Ui.Ink,true),Ui.Text((exists?File.GetLastWriteTime(path).ToString("MM-dd HH:mm"):"尚未保存")+(app.sceneKeys[slot]?"     Ctrl + Alt + "+slot:exists?"     快捷键被占用":""),12,Ui.Muted).Margin(0,5)).Margin(16,0);
+                var words=Ui.Col(Ui.Text(titles[i],16,Ui.Ink,true),Ui.Text((exists?File.GetLastWriteTime(path).ToString("MM-dd HH:mm"):"尚未保存"),12,Ui.Muted).Margin(0,5)).Margin(16,0);
                 words.VerticalAlignment=VerticalAlignment.Center;
                 list.Children.Add(Ui.Box(Ui.LineUp(picture,Ui.Row(save,use.Margin(8)),words),"White",9,12).Margin(0,0,0,8));
             }
             list.Children.Add(Setting("纯壁纸模式","隐藏全部分区与散放图标。双击空白处或从托盘恢复。",Ui.Btn("切换显示",()=>{app.ToggleQuiet();if(app.HidingIcons)Hide();},Ui.Pale,Ui.Accent)));
-            list.Children.Add(Ui.Text("自动备份",16,Ui.Ink,true).Margin(2,10,0,8));
+            list.Children.Add(Ui.Text("自动备份 · 最近两份",16,Ui.Ink,true).Margin(2,10,0,8));
             var backups=app.Backups();
-            if(backups.Length==0)list.Children.Add(Ui.Text("调整布局时自动备份，间隔至少 5 分钟，最多保留 8 份。",13,Ui.Muted));
+            if(backups.Length==0)list.Children.Add(Ui.Text("调整布局时自动备份，间隔至少 5 分钟，最多保留 2 份。",13,Ui.Muted));
             foreach(string path in backups){
                 var p=path;
                 list.Children.Add(Ui.LineUp(Ui.Text(File.GetLastWriteTime(p).ToString("yyyy-MM-dd    HH:mm:ss"),14,Ui.Ink),Ui.Btn("恢复布局",()=>app.LoadScene(p,true),"White",Ui.Accent)).Margin(4,3,4,3));

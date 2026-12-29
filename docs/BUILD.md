@@ -1,4 +1,4 @@
-# freeworker 2.0.1
+# freeworker 2.0.2
 
 中文 Windows 桌面分区工具。功能与用户数据说明见「使用说明.txt」。
 
@@ -17,13 +17,13 @@
 
     python tools/build_msi.py build/freeworker.exe
 
-生成 build/freeworker-2.0.1-setup.msi。安装包为当前用户创建程序目录和开始菜单快捷方式，默认关闭登录启动。制作新版安装包时须同步程序、清单、安装脚本中的版本号，并为新版本分配新的 ProductCode，保留 UpgradeCode。
+生成 build/freeworker-2.0.2-setup.msi。安装包为当前用户创建程序目录和开始菜单快捷方式，默认关闭登录启动。制作新版安装包时须同步程序、清单、安装脚本中的版本号，并为新版本分配新的 ProductCode，保留 UpgradeCode。
 
 ## 验证
 
     .\build.ps1 -Test
 
-测试需要交互式 Windows 会话。数据和布局测试在构建目录内创建临时样本。Shell 测试只读取系统图标显示状态、图标和窗口样式，未调用系统图标开关。界面测试使用模拟图标开关，会短暂创建透明窗口和托盘图标，尝试注册应用快捷键，运行后退出。若同时运行发布版，测试中的快捷键可能不可用。
+测试需要交互式 Windows 会话。数据和布局测试在构建目录内创建临时样本。Shell 测试只读取系统图标显示状态、图标和窗口样式，未调用系统图标开关。界面测试使用模拟图标开关，会短暂创建透明窗口和托盘图标，运行后退出。DisplayTests 验证 DPI 感知、双屏坐标换算、两份自动备份上限和全局热键移除。
 
 UiTests 用样例目录替代实际桌面，验证归类、移除排除、离线恢复、文件夹更新、布局持久化、透明度滑杆、淡化和恢复，以及 WPF 鼠标命中区域。在构建目录输出界面预览。测试不控制用户鼠标，不会启动第三方壁纸程序或写入登录项。
 
@@ -31,7 +31,7 @@ UpdateTests 使用临时可执行副本验证替换、重启和回滚，同时�
 
 ## 结构
 
-- Program.cs 和 Host.cs 负责单实例、启动、托盘、热键、窗口和后台刷新。
+- Program.cs 和 Host.cs 负责单实例、启动、托盘、窗口和后台刷新。
 - Model.cs 与 Organizer.cs 管理布局、文件引用、分类规则和屏幕边界。
 - ZoneWindow.cs、InlineTitle.cs、ResizeBounds.cs、PinDrop.cs、ZoneGlass.cs 处理分区、标题栏改名、边缘缩放、拖放和透明度切换。
 - Hub.cs、Ui.cs、Commands.cs 和 WallpaperSample.cs 提供设置窗口、交互与本地矢量壁纸示例。

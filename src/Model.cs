@@ -124,6 +124,7 @@ namespace Freeworker
         public int IconSize = 40;
         public bool AutoSort = true;
         public bool GroupNew=false;
+        public bool PerMonitorUnits;
         public bool DoubleHide=true;
         public int Roundness=4,HeadingSize=16,Spacing=0,FadeMs=300;
         public string TintColor="";

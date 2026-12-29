@@ -26,7 +26,7 @@ namespace Freeworker
             shade.BorderThickness=new Thickness(1);shade.BorderBrush=Ui.B("#40FFFFFF");
             shade.IsHitTestVisible=false;
             Children.Add(shade);
-            contents.Effect=new DropShadowEffect{ Color=Color.FromRgb(13,18,38),BlurRadius=4,ShadowDepth=1,Opacity=0.65,Direction=270 };
+            contents.SnapsToDevicePixels=true;
             Children.Add(contents);
             MouseEnter+=delegate{Transition(true,true);};
             MouseLeave+=delegate{Transition(drag,true);};

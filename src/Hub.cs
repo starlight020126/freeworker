@@ -23,11 +23,11 @@ namespace Freeworker
             Closing+=delegate(object s,System.ComponentModel.CancelEventArgs e){if(!app.Quitting){e.Cancel=true;Hide();}};
             KeyDown+=delegate(object s,KeyEventArgs e){
                 if(e.OriginalSource is TextBox)return;
-                if(e.Key==Key.F&&Keyboard.Modifiers==ModifierKeys.Control)app.FindItem();
-                if(e.Key==Key.Z&&Keyboard.Modifiers==ModifierKeys.Control)app.UndoLayout();
+
+
                 if(e.Key==Key.Escape) Hide();
                 if(e.Key==Key.F5) app.Refresh();
-                if(e.Key==Key.N&&Keyboard.Modifiers==ModifierKeys.Control) app.Create(false);
+
             };
             // The host builds the view on ShowHub. Background startup only needs a message handle.
             IsVisibleChanged+=delegate{if(!IsVisible){Content=null;scroll=null;}};
@@ -59,7 +59,7 @@ namespace Freeworker
             var brand=Ui.Row(logo,Ui.Text("freeworker",20,Ui.Ink,true).Margin(10,0)).Margin(3);
             var tabs=Ui.Box(Ui.Row(Tab("桌面分区",0),Tab("场景与备份",3),Tab("壁纸与外观",1),Tab("偏好设置",2)),"#DEEAE7",9,3);
             tabs.Height=38;tabs.VerticalAlignment=VerticalAlignment.Center;
-            var sys=Ui.Row(Ui.Mini("\uE721","搜索文件   Ctrl+F",app.FindItem),Ui.Mini("\uE897","使用说明",app.Help),Ui.Mini("\uE921","最小化",()=>WindowState=WindowState.Minimized),
+            var sys=Ui.Row(Ui.Mini("\uE721","搜索文件",app.FindItem),Ui.Mini("\uE897","使用说明",app.Help),Ui.Mini("\uE921","最小化",()=>WindowState=WindowState.Minimized),
                 Ui.Mini("\uE8BB","收起到系统托盘",Hide));
             var top=new Grid{Height=66, Background=Brushes.Transparent};
             brand.HorizontalAlignment=HorizontalAlignment.Left;sys.HorizontalAlignment=HorizontalAlignment.Right;
@@ -72,16 +72,16 @@ namespace Freeworker
                 foot.Child=Ui.LineUp(Ui.Text("所有分区即时生效，自动保存。",12,Ui.Muted),
                     Ui.Btn("恢复默认外观",delegate{app.Data.Roundness=4;app.Data.HeadingSize=16;app.Data.Spacing=0;app.Data.FadeMs=300;app.Data.TintColor="";app.Data.BarHeight=48;app.Data.Opacity=15;app.Data.HoverOpacity=100;app.Data.FadeContents=true;foreach(var z in app.Data.Zones)z.IconSizeOverride=0;app.Data.TitleChinese=app.Data.TitleLatin=app.Data.ChineseFont=app.Data.LatinFont="";app.Data.IconSize=40;app.RefreshFonts();},Ui.Pale,Ui.Accent,"#DFDEFF"));
             }
-            else if(Scenes)foot.Child=Ui.LineUp(Ui.Text("切换场景只改变布局，原文件位置不变。",13,Ui.Muted),Ui.Btn("撤销布局调整   Ctrl+Z",app.UndoLayout,Ui.Pale,Ui.Accent));
+            else if(Scenes)foot.Child=Ui.LineUp(Ui.Text("切换场景只改变布局，原文件位置不变。",13,Ui.Muted),Ui.Btn("撤销布局调整",app.UndoLayout,Ui.Pale,Ui.Accent));
             else if(!Settings)
             {
                 var toggle=Ui.Btn(app.Data.Hidden?"显示分区":app.Data.OnlyZones?"切回原桌面":"隐藏分区",app.ToggleHidden,Ui.Pale,Ui.Accent,"#E6E4FD");
                 var lockBtn=Ui.Btn(Ui.Row(Ui.Glyph(app.Data.Locked?"\uE72E":"\uE785",14,app.Data.Locked?Ui.Accent:Ui.Muted),
                     Ui.Text(app.Data.Locked?"布局已锁定":"锁定布局",13,app.Data.Locked?Ui.Accent:Ui.Muted).Margin(7)),app.ToggleLock);
-                var status=Ui.Row(Ui.Text(app.Hotkey?"Ctrl + Alt + Q":"托盘双击",12,Ui.Muted).Margin(9,0,0,0),Ui.Text(app.Hotkey?"切换显示":"打开管理",12,Ui.Muted).Margin(6));
+                var status=Ui.Row(Ui.Text("双击托盘图标",12,Ui.Muted).Margin(9,0,0,0),Ui.Text("打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   2.0.1   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   2.0.2   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
             shell.Children.Add(Settings?Preferences():Appearance?StylePage():Scenes?ScenePage():Dashboard());

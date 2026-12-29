@@ -68,7 +68,7 @@ namespace Freeworker
                 hub.Show();hub.Render();ToggleHidden();await Task.Delay(650);
                 var d=Data.Zones[0];var pin=Data.Zones[2];
                 var zw=windows[d];
-                if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=6||!Hotkey && hwnd==IntPtr.Zero)throw new Exception("Initial windows");
+                if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=6||hwnd==IntPtr.Zero)throw new Exception("Initial windows");
                 var emptyBin=Shell.BinImage(false);var fullBin=Shell.BinImage(true);
                 if(emptyBin==null||fullBin==null||!Shell.BinFull().HasValue)throw new Exception("Bin state");
                 CaptureBin("empty",emptyBin);CaptureBin("full",fullBin);
@@ -85,7 +85,7 @@ namespace Freeworker
                 Capture("dashboard",hub);hub.Scenes=true;hub.Render();hub.UpdateLayout();Capture("scenes",hub);hub.Scenes=false;hub.Render();zw.Glass.Transition(false,false);Capture("zone",zw);
                 foreach(var sample in windows.Values)sample.Glass.Transition(true,false);CapturePreview();
                 VerifyInlineTitle(zw,d);
-                var label=Descendants<TextBlock>(zw).First(x=>x.Text==d.Title);
+                var label=Descendants<TextBlock>(zw).First(x=>x.Text==d.Title&&x.IsHitTestVisible);
                 if(Math.Abs(label.TranslatePoint(new Point(label.ActualWidth/2,0),zw).X-zw.ActualWidth/2)>1.5)throw new Exception("name not centered");
                 var controls=Descendants<Button>(zw).Where(b=>b.ToolTip as string=="分区菜单" || b.ToolTip as string=="移除分区（需确认）").ToList();
                 zw.ShowControls(false);if(controls.Count!=2||controls.Any(b=>b.IsVisible))throw new Exception("idle controls");
@@ -334,7 +334,7 @@ namespace Freeworker
                 await Task.Delay(400);
                 var newFile=Path.Combine(desk,"新名称.zip");
                 var tileForName=(Border)Descendants<Border>(windows[pin]).First(b=>download.Equals(b.Tag));
-                var labelForName=Descendants<TextBlock>(tileForName).First(t=>t.Text==DesktopScan.Label(download));
+                var labelForName=Descendants<TextBlock>(tileForName).First(t=>t.IsHitTestVisible&&t.Text==DesktopScan.Label(download));
                 windows[pin].Activate();windows[pin].UpdateLayout();
                 TestClick(labelForName,2,false);
                 tileForName.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
@@ -445,7 +445,7 @@ namespace Freeworker
         static void DoubleTitle(ZoneWindow window,Zone z)
         {
             window.UpdateLayout();
-            var caption=Descendants<TextBlock>(window).First(b=>b.Text==z.Title&&b.IsVisible);
+            var caption=Descendants<TextBlock>(window).First(b=>b.Text==z.Title&&b.IsVisible&&b.IsHitTestVisible);
             var args=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,
                 System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseDownEvent};
             typeof(System.Windows.Input.MouseButtonEventArgs).GetProperty("ClickCount").SetValue(args,2,null);

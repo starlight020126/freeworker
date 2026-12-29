@@ -98,8 +98,8 @@ namespace Freeworker {
                 e.Handled=true;return;
             }
             if(Keyboard.Modifiers==ModifierKeys.Control&&!e.IsRepeat){
-                if(e.Key==Key.Z){UndoLayout();e.Handled=true;return;}
-                if(e.Key==Key.F){FindItem();e.Handled=true;return;}
+
+
                 if(e.Key==Key.V){PasteFiles(z);e.Handled=true;return;}
                 if(e.Key==Key.X||e.Key==Key.C){CopyFiles(SelectedFiles(z),e.Key==Key.X);e.Handled=true;return;}
             }

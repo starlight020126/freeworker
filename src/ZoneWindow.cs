@@ -39,6 +39,8 @@ namespace Freeworker
             Title="freeworker · "+zone.Title;
             ShowInTaskbar=false;ShowActivated=false;WindowStartupLocation=WindowStartupLocation.Manual;
             SourceInitialized+=delegate{Shell.Attach(this);};
+            Loaded+=delegate{if(!Changing&&!revealing)ApplyPosition();};
+            DpiChanged+=delegate{host.ScreenChanged();};
             header=Ui.Box(null,"Transparent",ZoneGlass.Radius-1);
             InstallTitleBar();
             pageText=Ui.Text("",11,"White").Margin(4,0,4);
@@ -123,23 +125,30 @@ namespace Freeworker
             try{host.FileMenu(zone,path,tile,mouse);}
             finally{menuActive=false;Glass.Dragging(false);HoverDelay(300);}
         }
+        double deskX,deskY;
+        DisplayArea monitor;
+        void PlaceAt(double x,double y,double width,double height){
+            deskX=x;deskY=y;
+            monitor.Place(this,new Rect(x,y,width,height));
+        }
         public void ApplyPosition()
         {
             if(Changing)return;
             if(revealing&&!preparing){StopReveal();viewer.Visibility=Folded?Visibility.Collapsed:Visibility.Visible;pager.Visibility=pages>1&&!Folded?Visibility.Visible:Visibility.Collapsed;}
-            Left=zone.Left;Width=zone.Width;slot.Height=host.Data.BarHeight-2;editBar.MaxWidth=Math.Min(246,Math.Max(158,Width-24));
+            monitor=DisplayArea.At(new Point(zone.Left+zone.Width/2,zone.Top+host.Data.BarHeight/2));
+            slot.Height=host.Data.BarHeight-2;editBar.MaxWidth=Math.Min(246,Math.Max(158,zone.Width-24));
             double h=Folded?host.Data.BarHeight:zone.Height,top=zone.Top;
             if(peeking){
                 var area=Host.Screens().FirstOrDefault(a=>a.Contains(zone.Left+zone.Width/2,zone.Top+host.Data.BarHeight/2));
                 if(area.Height>0){h=Math.Min(h,area.Height);top=Math.Max(area.Top,Math.Min(top,area.Bottom-h));}
             }
             if(preparing){targetHeight=h;targetTop=top;return;}
-            Top=top;Height=h;
+            PlaceAt(zone.Left,top,zone.Width,h);
         }
         double targetHeight,targetTop;
         void SavePosition()
         {
-            zone.Left=Left;zone.Top=Top;zone.Width=Width;
+            zone.Left=deskX;zone.Top=deskY;zone.Width=Width;
             if(!zone.Collapsed) zone.Height=Height;
             Organizer.Clamp(zone,Host.Screens(),host.Data.BarHeight); ApplyPosition();host.SyncLoose();host.Schedule();
         }
@@ -160,8 +169,8 @@ namespace Freeworker
                 if(e.ClickCount!=2||host.Data.Locked)return;
                 e.Handled=true;
                 if(revealing)ApplyPosition();
-                var screen=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+12));
-                var box=new Rect(Left,zone.Top,Width,zone.Collapsed?host.Data.BarHeight:Height);
+                var screen=Host.Screens().FirstOrDefault(a=>a.Contains(deskX+Width/2,deskY+12));
+                var box=new Rect(deskX,zone.Top,Width,zone.Collapsed?host.Data.BarHeight:Height);
                 host.Remember();Width=MatchRight(host.Data,zone,box,screen);
                 zone.Width=Width;host.FitStack(zone);
             };
@@ -176,10 +185,7 @@ namespace Freeworker
             Action resize=delegate{
                 if(!active||host.Data.Locked)return;
                 var r=measure();
-                if(x<0)Left=r.Left;
-                if(y<0)Top=r.Top;
-                if(x!=0)Width=r.Width;
-                if(y!=0)Height=r.Height;
+                PlaceAt(r.Left,r.Top,r.Width,r.Height);
             };
             poll.Tick+=delegate{resize();};
             Closed+=delegate{poll.Stop();};
@@ -188,8 +194,8 @@ namespace Freeworker
                 if(revealing)ApplyPosition();
                 host.Remember();free=AltHeld();
                 Changing=active=true;
-                origin=Pointer();start=new Rect(Left,Top,Width,Height);
-                area=Host.Screens().FirstOrDefault(a=>a.Contains(Left+Width/2,Top+Height/2));
+                origin=Pointer();start=new Rect(deskX,deskY,Width,Height);
+                area=monitor.Work;
                 if(area.Width==0)area=SystemParameters.WorkArea;
                 scale=PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
             };
@@ -200,14 +206,14 @@ namespace Freeworker
                 poll.Stop();Changing=active=false;
                 if(e.Canceled||host.Data.Locked){ApplyPosition();return;}
                 var box=measure();
-                Left=box.Left;Width=box.Width;
+                PlaceAt(box.Left,box.Top,box.Width,box.Height);
                 bool follow=x>0&&host.Data.Snap&&!free&&Width!=start.Width;
                 if(peeking){
                     if(y!=0)zone.Height=box.Height;
-                    zone.Left=Left;zone.Width=Width;
+                    zone.Left=deskX;zone.Width=Width;
                     ApplyPosition();host.SyncLoose();host.Schedule();if(follow)host.FitStack(zone);return;
                 }
-                Top=box.Top;Height=box.Height;
+
                 SavePosition();
                 if(follow)host.FitStack(zone);
             };
@@ -298,8 +304,8 @@ namespace Freeworker
                lastBounds==new Rect(zone.Left,zone.Top,zone.Width,zone.Height)){refreshAfter=true;return;}
             refreshAfter=false;
             double from=RevealHeight;
-            double oldTop=Top+(revealing&&Glass.RenderTransform==slide?slide.Y:0);
-            double priorHeight=Height,priorTop=Top;
+            double oldTop=deskY+(revealing&&Glass.RenderTransform==slide?slide.Y:0);
+            double priorHeight=Height,priorTop=deskY;
             if(revealing)StopReveal();
             lastBounds=new Rect(zone.Left,zone.Top,zone.Width,zone.Height);
             lastFolded=folded;initialized=true;
@@ -324,7 +330,7 @@ namespace Freeworker
                 slide.BeginAnimation(TranslateTransform.YProperty,new System.Windows.Media.Animation.DoubleAnimation(oldTop-baseTop,finalTop-baseTop,duration){EasingFunction=ease});
             }
             // Keep the backing window stable throughout a reversal. Clip before enlarging it.
-            Top=baseTop;Height=Math.Max(priorTop+priorHeight,finalTop+target)-baseTop;
+            PlaceAt(zone.Left,baseTop,zone.Width,Math.Max(priorTop+priorHeight,finalTop+target)-baseTop);
             anim.Completed+=delegate{
                 if(id!=generation)return;
                 StopReveal();ApplyPosition();
@@ -349,7 +355,7 @@ namespace Freeworker
                 bar.Children.Add(more);bar.Children.Add(close);
                 caption=Ui.Text(zone.Title,16,"White",true);caption.HorizontalAlignment=HorizontalAlignment.Center;
                 caption.TextAlignment=TextAlignment.Center;caption.Cursor=Cursors.IBeam;caption.Margin=new Thickness(34,0,34,0);
-                bar.Children.Add(caption);header.Child=bar.Margin(8,0,8);ShowControls(IsMouseOver);
+                bar.Children.Insert(0,Ui.WithShadow(caption));header.Child=bar.Margin(8,0,8);ShowControls(IsMouseOver);
             }
             caption.FontSize=host.Data.HeadingSize;
             panel.CornerRadius=new CornerRadius(host.Data.Roundness);
@@ -401,9 +407,7 @@ namespace Freeworker
         {
             int size=zone.EffectiveIconSize(host.Data);
             int width=size+48+host.Data.Spacing;
-            var img=new Image {Width=size,Height=size,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center};
-            RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.HighQuality);
-            host.Icons.Get(path,img);
+            var img=new DesktopIcon(host.Icons,path,size);
             var name=Ui.Text(DesktopScan.Label(path),12,"White").Margin(4,5,4,0);name.TextWrapping=TextWrapping.Wrap;
             name.TextAlignment=TextAlignment.Center;name.Height=34;name.LineHeight=16;
             var fallback=Ui.Glyph("\uE7C3",size*0.8,Ui.Light[zone.Color]);
@@ -415,7 +419,7 @@ namespace Freeworker
                     Source=img,Converter=new MissingIconVisibility()});
             }
             artwork.Children.Add(img);
-            var col=Ui.Col(artwork,name);
+            var col=Ui.Col(artwork,Ui.WithShadow(name));
             var icon=Ui.Box(col,"Transparent",5);
             icon.ToolTip=SystemItems.Label(path)??path;icon.Tag=path;icon.Width=width;icon.Height=size+50+host.Data.Spacing;
             icon.Cursor=Cursors.Arrow;icon.Focusable=true;icon.FocusVisualStyle=null;
