@@ -8,10 +8,10 @@ from msilib import schema, sequence
 
 exe = Path(sys.argv[1]).resolve(strict=True)
 assert exe.name == "freeworker.exe"
-version = "2.0.4"
+version = "2.0.5"
 output = exe.with_name("freeworker-" + version + "-setup.msi")
 db = m.init_database(str(output),schema,"freeworker",
-    "{37E43088-03FD-4BAE-856B-ABE3B4152A8B}",version,"freeworker")
+    "{686D1FC7-4E1C-4EA0-9A3C-1127FFEFFCBA}",version,"freeworker")
 summary = db.GetSummaryInformation(5)
 summary.SetProperty(m.PID_TEMPLATE, "Intel;1033")
 summary.SetProperty(m.PID_WORDCOUNT, 10)  # embedded cabinet, per-user

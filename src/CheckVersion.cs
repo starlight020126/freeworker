@@ -1,9 +1,6 @@
 ﻿using System;
-using System.IO;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
 namespace Freeworker {
     internal sealed partial class Host {
         internal Upgrade PendingUpgrade;
@@ -25,23 +22,15 @@ namespace Freeworker {
                 Data.CheckedDay=day;Schedule();
                 release=await Task.Run(()=>Upgrade.Latest());
                 if(Quitting||(!manual&&!Data.AutoCheck))return;
-                if(release==null){if(manual)Info("当前已是最新正式版 "+Upgrade.Current.ToString(3));return;}
+                if(release==null&&!manual)return;
                 if(!manual&&Data.SkipRelease==release.Version.ToString())return;
-                var dialog=new Window{Title="freeworker · 软件更新",Width=480,SizeToContent=SizeToContent.Height,
-                    WindowStartupLocation=WindowStartupLocation.CenterScreen,ResizeMode=ResizeMode.NoResize,Background=Ui.B("#F7F8FC")};
-                if(hub.IsVisible)dialog.Owner=hub;
-                bool install=false;
-                var notes=Ui.Text(release.Notes.Trim(),14,Ui.Ink);
-                notes.TextWrapping=TextWrapping.Wrap;
-                var scroll=new ScrollViewer{Content=notes,MaxHeight=215,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-                var buttons=Ui.Row(Ui.Btn("跳过此版本",delegate{Data.SkipRelease=release.Version.ToString();Schedule();dialog.Close();}),
-                    Ui.Btn("稍后提醒",delegate{Data.SkipRelease=null;Schedule();dialog.Close();}).Margin(6,0),
-                    Ui.Btn("立即更新",delegate{install=true;dialog.Close();},Ui.Accent,"White",Ui.Accent));
-                dialog.Content=Ui.Col(Ui.Text("发现新版本 "+release.Version,21,Ui.Ink,true),
-                    Ui.Text("当前 "+Upgrade.Current.ToString(3)+"   ·   GitHub 正式版",13,Ui.Muted).Margin(0,6,0,14),
-                    scroll,Ui.Text("校验通过后自动重启，保留布局与偏好设置。",13,Ui.Muted).Margin(0,18,0,12),buttons).Margin(22);
+                var dialog=new UpdateDialog(Upgrade.Current.ToString(3),release);
+                if(hub.IsVisible){dialog.Owner=hub;dialog.WindowStartupLocation=WindowStartupLocation.CenterOwner;}
                 dialog.ShowDialog();
-                if(!install||Quitting)return;
+                if(release==null||Quitting)return;
+                if(dialog.Skip){Data.SkipRelease=release.Version.ToString();Schedule();}
+                else if(dialog.Remind){Data.SkipRelease=null;Schedule();}
+                if(!dialog.Install)return;
                 tray.Text="freeworker · 正在下载并校验 "+release.Version;
                 tray.ShowBalloonTip(3000,"freeworker","正在下载更新，完成后将自动重启。",System.Windows.Forms.ToolTipIcon.Info);
                 var exe=System.Reflection.Assembly.GetExecutingAssembly().Location;

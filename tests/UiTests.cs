@@ -69,6 +69,19 @@ namespace Freeworker
                 var d=Data.Zones[0];var pin=Data.Zones[2];
                 var zw=windows[d];
                 if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=6||hwnd==IntPtr.Zero)throw new Exception("Initial windows");
+                var updatePreview=new UpdateDialog("2.0.4",new Upgrade{
+                    Version=new Version("2.0.5"),
+                    Notes="#### 打开与改名\n- 快速双击图标或名称，即可打开文件或文件夹。\n- 选中后稍停，再点同一项即可改名，也可以按 **F2**。\n\n### 检查更新\n- 简化了更新说明，保留版本信息和主要改动。\n[使用说明](https://example.org/info)"});
+                updatePreview.ShowActivated=false;updatePreview.ShowInTaskbar=false;updatePreview.Opacity=0;
+                updatePreview.Show();updatePreview.UpdateLayout();
+                Capture("update",updatePreview);
+                var plain=string.Join(" ",Descendants<TextBlock>(updatePreview).Select(t=>t.Text));
+                if(plain.Contains("#")||plain.Contains("**")||plain.Contains("https:")||!plain.Contains("F2")||!plain.Contains("打开与改名"))throw new Exception("release note markup "+plain);
+                Descendants<Button>(updatePreview).First(b=>b.Content as string=="稍后提醒").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(!updatePreview.Remind||updatePreview.Install||updatePreview.Skip)throw new Exception("remind");
+                var latestPreview=new UpdateDialog("2.0.5",null){ShowActivated=false,ShowInTaskbar=false,Opacity=0};
+                latestPreview.Show();latestPreview.UpdateLayout();Capture("current",latestPreview);latestPreview.Close();
+                Console.WriteLine("OK plain update notes, remind and current dialog");
                 var originalPins=pin.Paths.ToArray();
                 var keptTile=Descendants<Border>(windows[pin]).Single(t=>t.Tag as string==originalPins[0]);
                 Pin(pin,new[]{originalPins[2]},originalPins[0].ToUpperInvariant(),true);
@@ -176,7 +189,8 @@ namespace Freeworker
                 ClearChoices();requested=null;pressDelete(firstTile);
                 if(requested!=null)throw new Exception("empty Delete");
                 int opened=0;zw.OpenOverride=p=>{if(p==d.Paths[0])opened++;};
-                TestClick(firstTile,1,true);TestClick(firstTile,1,false);firstTile.ReleaseMouseCapture();
+                TestClick(firstTile,1,true);TestClick(firstTile,1,false);
+                firstTile.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
                 if(opened!=0 || d.Collapsed)throw new Exception("single click action");
                 TestClick(firstTile,2,true);TestClick(firstTile,2,false);
                 if(opened!=1||d.Collapsed)throw new Exception("double click action");zw.OpenOverride=null;
@@ -353,39 +367,33 @@ namespace Freeworker
                 var tileForName=(Border)Descendants<Border>(windows[pin]).First(b=>download.Equals(b.Tag));
                 var labelForName=Descendants<TextBlock>(tileForName).First(t=>t.IsHitTestVisible&&t.Text==DesktopScan.Label(download));
                 windows[pin].Activate();windows[pin].UpdateLayout();
-                var twoLines=Ui.Text("资料\nFW",12,"White");
-                twoLines.TextWrapping=TextWrapping.Wrap;
-                twoLines.TextAlignment=TextAlignment.Center;twoLines.LineHeight=16;
-                twoLines.Measure(new Size(84,34));twoLines.Arrange(new Rect(0,0,84,34));
-                if(!NameHit(twoLines,new Point(42,8))||!NameHit(twoLines,new Point(42,24))||
-                   NameHit(twoLines,new Point(2,24))||NameHit(twoLines,new Point(79,8)))throw new Exception("multiline bounds");
-                var namePoint=new Point(labelForName.ActualWidth/2,8);
-                var gapPoint=new Point(1,8);
-                if(!NameHit(labelForName,namePoint)||NameHit(labelForName,gapPoint)||
-                    NameHit(labelForName,new Point(namePoint.X,30)))throw new Exception("name bounds "+
-                    labelForName.Text+" "+labelForName.RenderSize+" "+NameHit(labelForName,namePoint)+" "+NameHit(labelForName,gapPoint)+" "+NameHit(labelForName,new Point(namePoint.X,30)));
                 int safeOpens=0;
+                int limit=System.Windows.Forms.SystemInformation.DoubleClickTime;
+                if(ClickAction(0,limit,limit)!=TileClick.Open||ClickAction(0,limit+1,limit)!=TileClick.Rename||
+                   ClickAction(0,limit+1001,limit)!=TileClick.Select||
+                   ClickAction(int.MaxValue-5,int.MinValue+5,limit)!=TileClick.Open)throw new Exception("click boundaries");
                 windows[pin].OpenOverride=p=>safeOpens++;
-                Action<FrameworkElement,int> tap=(el,count)=>{
-                    TestClick(el,count,false);
-                    el.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
+                int stamp=Environment.TickCount;
+                Action<FrameworkElement,int> tap=(el,gap)=>{
+                    stamp=unchecked(stamp+gap);
+                    TestClick(el,1,false,stamp);
+                    el.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,stamp+2,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
                 };
-                TestLabelPoint=namePoint;
-                tap(labelForName,1);tap(labelForName,1);
-                if(EditingFile!=null||!chosen.Contains(download))throw new Exception("single press edited selection");
-                tap(tileForName,1);tap(labelForName,2);
-                TestLabelPoint=gapPoint;
-                tap(labelForName,1);tap(labelForName,2);
-                await Task.Delay(80);
-                if(EditingFile!=null||safeOpens!=2)throw new Exception("mixed or blank hits triggered rename");
-                Console.WriteLine("OK single, repeated single, mixed, empty margin, second line and double click");
+                tap(labelForName,1);tap(labelForName,limit/2);
+                tap(tileForName,1);tap(labelForName,limit/2);
+                if(safeOpens!=2||EditingFile!=null)throw new Exception("quick click on text or mixed");
+                tap(labelForName,1);tap(tileForName,limit+1001);
+                if(renameTimer!=null||!chosen.Contains(download))throw new Exception("long gap");
+                tap(tileForName,limit+150);
+                if(renameTimer==null)throw new Exception("slow click on icon");
+                tap(tileForName,limit/2);
+                if(renameTimer!=null||safeOpens!=3)throw new Exception("fast double after selection");
+                tap(tileForName,1);tap(labelForName,limit+200);ClearChoices();
+                if(renameTimer!=null||EditingFile!=null)throw new Exception("cancel slow edit");
+                Console.WriteLine("OK timed click boundaries, label, icon, mixed, late and cancelled edits");
                 windows[pin].OpenOverride=null;
-                TestLabelPoint=namePoint;
-                tap(labelForName,1);
-                TestClick(labelForName,2,false);
-                TestLabelPoint=null;
-                tileForName.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
-                await Task.Delay(140);
+                tap(tileForName,1);tap(labelForName,limit+200);
+                await Task.Delay(limit+180);
                 var renameBox=System.Windows.Input.Keyboard.FocusedElement as TextBox;
                 if(EditingFile!=tileForName||renameBox==null)throw new Exception("rename popup focus "+(EditingFile==tileForName)+" "+System.Windows.Input.Keyboard.FocusedElement);
                 renameBox.Text="新名称";
@@ -402,6 +410,15 @@ namespace Freeworker
                 Pin(pin,new[]{targetDir,renamedLink});
                 await Task.Delay(300);
                 var folderTile=Descendants<Border>(windows[pin]).First(b=>targetDir.Equals(b.Tag));
+                var folderName=Descendants<TextBlock>(folderTile).First(t=>t.IsHitTestVisible&&t.Text=="收件目录");
+                int folderOpened=0;
+                windows[pin].OpenOverride=p=>{if(p==targetDir)folderOpened++;};
+                tap(folderName,1);tap(folderName,limit/2);
+                if(folderOpened!=1||EditingFile!=null)throw new Exception("fast folder open");
+                tap(folderTile,1);tap(folderTile,limit+100);
+                if(renameTimer==null)throw new Exception("slow folder press");
+                ClearChoices();windows[pin].OpenOverride=null;
+                Console.WriteLine("OK fast folder open and slow folder rename");
                 var batchField=typeof(PinDrop).GetField("batch",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
                 var sources=new[]{download,renamedLink};
                 var ctor=typeof(DragEventArgs).GetConstructors(System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).First();
@@ -483,9 +500,9 @@ namespace Freeworker
         }
         [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
         static extern IntPtr SendTestMessage(IntPtr hwnd,int msg,IntPtr w,IntPtr l);
-        static void TestClick(FrameworkElement target,int count,bool preview)
+        static void TestClick(FrameworkElement target,int count,bool preview,int? timestamp=null)
         {
-            var arg=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=preview?System.Windows.Input.Mouse.PreviewMouseDownEvent:System.Windows.Input.Mouse.MouseDownEvent};
+            var arg=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,timestamp??Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=preview?System.Windows.Input.Mouse.PreviewMouseDownEvent:System.Windows.Input.Mouse.MouseDownEvent};
             typeof(System.Windows.Input.MouseButtonEventArgs).GetProperty("ClickCount").SetValue(arg,count,null);
             target.RaiseEvent(arg);
         }

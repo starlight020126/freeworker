@@ -2,15 +2,17 @@
 
 **给 Windows 桌面分区，文件留在原处。** 可以让新文件自动归类，也可以自己拖放，或把常用文件夹的内容放在桌面上。鼠标移开时分区淡出，移回来就能看清图标和名称。
 
-[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[**安装版 MSI**](https://github.com/starlight020126/freeworker/releases/download/v2.0.4/freeworker-2.0.4-setup.msi)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
+[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[**安装版 MSI**](https://github.com/starlight020126/freeworker/releases/download/v2.0.5/freeworker-2.0.5-setup.msi)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
 
 ![freeworker 桌面工作台与分区列表](docs/images/desktop.png)
 
-## 2.0.4 · 减少误改名，更新单色图标
+## 2.0.5 · 快速双击打开，稍停再点改名
 
-双击图案打开，双击文件名文字改名。选中后再单击名称不会进入编辑。点击空白处或按 Esc 取消选择。托盘和任务栏上的 FW 图标随 Windows 主题切换深浅。
+分区内外的文件和文件夹都可以点图案，也可以点名称。快速双击即可打开。要改名，单击选中，稍停再点同一项，或按 F2。双击速度跟随 Windows 设置。如果双击时间设为 0.5 秒，两次点击间隔超过 0.5 秒且不超过 1.5 秒即可改名。
 
-这次也包含 2.0.3 的改进。切换原桌面图标时，程序会在后台等待 Windows 响应。外部改名按批次保存，目录监听取消了 48 个的限制。[查看更新记录](CHANGELOG.md)
+新版更新窗口会直接列出版本和主要改动。可从托盘菜单选择「检查更新」，确认后才会下载并重启。[查看版本记录](CHANGELOG.md)
+
+![freeworker 更新窗口示例](docs/images/update.png)
 
 ## 双屏显示与布局备份
 
@@ -43,7 +45,7 @@
 
 - 同一分区或跨分区拖到实际文件夹图标上，松手会移动原文件。支持多选。开始拖动后按住 Ctrl 再松手可复制。快捷方式只移动或复制快捷方式本身。
 - 拖到普通分区的空白处仍只调整归属，文件留在原位置。
-- 双击图标下的名称或选中后按 F2 改名，回车保存，Esc 取消。文件扩展名保留。双击图案仍可打开项目。
+- 单击选中，稍停再点同一项或按 F2 改名，回车保存，Esc 取消。文件扩展名保留。快速双击图标或名称打开。
 
 ## 软件内更新
 
@@ -111,7 +113,7 @@
 
 | 操作 | 效果 |
 | --- | --- |
-| 双击名称或按 F2 | 原地修改分区名称 |
+| 双击分区标题或在标题栏按 F2 | 原地修改分区名称 |
 | 双击分区空白处 | 折叠或展开 |
 | 左上角三横菜单 → 视图 → 图标大小 | 六档可选，也可跟随全局 |
 | 普通滚轮、Page Up / Page Down | 滚动浏览、超过 96 项时翻页 |
@@ -133,7 +135,7 @@
 
 ## 下载校验与兼容性
 
-当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v2.0.4)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
+当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v2.0.5)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
 
 ```powershell
 Get-FileHash .\freeworker.exe -Algorithm SHA256
@@ -152,7 +154,7 @@ Get-FileHash .\freeworker.exe -Algorithm SHA256
 
 程序输出到 `build\freeworker.exe`。测试需要交互式 Windows 桌面，会短暂出现托盘图标。请先阅读[构建与测试说明](docs/BUILD.md)。
 
-- [从 1.0 到 2.0.4 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
+- [从 1.0 到 2.0.5 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
 - [版本记录](CHANGELOG.md)列出各版本改动。早期提交按保存下来的五份源码快照整理，提交时间代表归档入库时间。
 - [MIT 许可证](LICENSE)允许使用、修改和分发，包括商用。请保留版权和许可声明。欢迎通过 Issues 和 Pull Requests 反馈或贡献。
 

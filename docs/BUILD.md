@@ -1,4 +1,4 @@
-# freeworker 2.0.4
+# freeworker 2.0.5
 
 中文 Windows 桌面分区工具。功能与用户数据说明见「使用说明.txt」。
 
@@ -17,7 +17,7 @@
 
     python tools/build_msi.py build/freeworker.exe
 
-生成 build/freeworker-2.0.4-setup.msi。安装包为当前用户创建程序目录和开始菜单快捷方式，默认关闭登录启动。制作新版安装包时须同步程序、清单、安装脚本中的版本号，并为新版本分配新的 ProductCode，保留 UpgradeCode。
+生成 build/freeworker-2.0.5-setup.msi。安装包为当前用户创建程序目录和开始菜单快捷方式，默认关闭登录启动。制作新版安装包时须同步程序、清单、安装脚本中的版本号，并为新版本分配新的 ProductCode，保留 UpgradeCode。
 
 ## 验证
 
@@ -27,12 +27,15 @@
 
 StabilityTests 使用 56 个临时目录验证监听，模拟缓冲溢出、断线与桌面切换，并检查诊断日志轮转。
 
+UiTests 还会模拟不同点击间隔，验证快速打开、稍停改名、取消编辑、更新说明排版和稍后提醒。
+
 UiTests 用样例目录替代实际桌面，验证归类、移除排除、离线恢复、文件夹更新、布局持久化、透明度滑杆、淡化和恢复，以及 WPF 鼠标命中区域。在构建目录输出界面预览。测试不控制用户鼠标，不会启动第三方壁纸程序或写入登录项。
 
 UpdateTests 使用临时可执行副本验证替换、重启和回滚，同时验证检查日期、关闭开关、校验失败和预发布过滤。测试不访问 GitHub。
 
 ## 结构
 
+- CheckVersion.cs 检查版本，UpdateDialog.cs 负责显示更新内容，Upgrade.cs 下载、校验和替换程序。
 - Program.cs 和 Host.cs 负责单实例、启动、托盘、窗口和后台刷新。
 - Model.cs 与 Organizer.cs 管理布局、文件引用、分类规则和屏幕边界。
 - ZoneWindow.cs、ZoneTiles.cs、InlineTitle.cs、ResizeBounds.cs、PinDrop.cs、ZoneGlass.cs 处理分区、标题栏改名、边缘缩放、拖放和透明度切换。

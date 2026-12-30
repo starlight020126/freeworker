@@ -13,15 +13,32 @@ namespace Freeworker {
     internal sealed partial class Host {
         Zone scope;
         string anchor;
-        readonly WeakReference namePress=new WeakReference(null);
-#if TESTING
-        internal Point? TestLabelPoint=null;
-#endif
-        // The label reserves two full lines even for a two-letter shortcut.
-        // Ask WPF for a text hit without snapping nearby blank space to a character.
-        internal static bool NameHit(TextBlock label,Point point){
-            if(!label.IsArrangeValid||!new Rect(label.RenderSize).Contains(point))return false;
-            return label.GetPositionFromPoint(point,false)!=null;
+        readonly WeakReference lastTile=new WeakReference(null);
+        int lastPress;
+        System.Windows.Threading.DispatcherTimer renameTimer;
+        void CancelTileClick(){
+            lastTile.Target=null;
+            if(renameTimer!=null){renameTimer.Stop();renameTimer=null;}
+        }
+        enum TileClick { Select, Open, Rename }
+        static TileClick ClickAction(int first,int second,int limit){
+            uint elapsed=unchecked((uint)(second-first));
+            if(elapsed<=limit)return TileClick.Open;
+            return elapsed<=limit+1000?TileClick.Rename:TileClick.Select;
+        }
+        void QueueRename(Zone z,Border tile,TextBlock label,string path,int delay){
+            // A new fast double-click on an already selected item wins over editing.
+            var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(delay)};
+            renameTimer=timer;
+            timer.Tick+=delegate{
+                timer.Stop();
+                if(renameTimer!=timer)return;
+                CancelTileClick();
+                if(!Quitting&&tile.IsVisible&&tile.IsKeyboardFocusWithin&&scope==z&&chosen.Count==1&&
+                   chosen.Contains(path)&&Keyboard.Modifiers==ModifierKeys.None&&!PinDrop.Internal)
+                    EditName(tile,label,path);
+            };
+            timer.Start();
         }
         readonly HashSet<string> chosen=new HashSet<string>(Organizer.Paths);
         List<string> OrderFor(Zone z){
@@ -37,7 +54,7 @@ namespace Freeworker {
             foreach(var w in loose.Values)PaintChoice(null,(Border)w.Content);
         }
         internal void ClearChoices(){
-            namePress.Target=null;anchor=null;scope=null;chosen.Clear();PaintChoices();
+            CancelTileClick();anchor=null;scope=null;chosen.Clear();PaintChoices();
         }
         void Choose(Zone z,string path,ModifierKeys mods){
             if(scope!=z){scope=z;chosen.Clear();anchor=null;}
@@ -104,6 +121,7 @@ namespace Freeworker {
             return true;
         }
         internal void ChoiceKeys(Zone z,KeyEventArgs e){
+            CancelTileClick();
             if(EditingFile!=null||e.OriginalSource is TextBox)return;
             if((Keyboard.Modifiers&ModifierKeys.Control)==0&&NavigateItems(z,Keyboard.FocusedElement as Border,e.Key,Keyboard.Modifiers)){
                 e.Handled=true;return;
@@ -153,46 +171,52 @@ namespace Freeworker {
             if(!SystemItems.Is(path)&&System.IO.Directory.Exists(path))WireFolder(z,tile,path);
             tile.MouseEnter+=delegate{PaintChoice(z,tile);};
             tile.MouseLeave+=delegate{PaintChoice(z,tile);};
-            Point? start=null;bool defer=false;
+            Point? start=null;bool defer=false,plain=false;
+            int pressedAt=0,limit=0;
+            TileClick action=TileClick.Select;
+            tile.PreviewMouseRightButtonDown+=delegate{CancelTileClick();};
+            tile.LostKeyboardFocus+=delegate{if(lastTile.Target==tile)CancelTileClick();};
             tile.KeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.Key==Key.F2){e.Handled=true;if(scope==z&&chosen.Count==1&&chosen.Contains(path))EditName(tile,label,path);}
             };
             tile.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
                 e.Handled=true;start=null;
                 var mods=Keyboard.Modifiers;
-                bool onName=false;
-                if(mods==ModifierKeys.None&&e.OriginalSource==label&&!SystemItems.Is(path)){
-                    Point point=e.GetPosition(label);
-#if TESTING
-                    if(TestLabelPoint.HasValue)point=TestLabelPoint.Value;
-#endif
-                    onName=NameHit(label,point);
-                }
-                bool rename=onName&&namePress.Target==label&&scope==z&&chosen.Count==1&&chosen.Contains(path);
-                namePress.Target=e.ClickCount==1&&onName?label:null;
+                pressedAt=e.Timestamp;
+                limit=System.Windows.Forms.SystemInformation.DoubleClickTime;
+                plain=mods==ModifierKeys.None;
+                bool same=plain&&lastTile.Target==tile&&scope==z&&chosen.Count==1&&chosen.Contains(path);
+                action=same?ClickAction(lastPress,pressedAt,limit):TileClick.Select;
+                CancelTileClick();
                 focus();
-                defer=mods==ModifierKeys.None&&scope==z&&chosen.Count>1&&chosen.Contains(path)&&e.ClickCount==1;
+                defer=plain&&scope==z&&chosen.Count>1&&chosen.Contains(path)&&e.ClickCount==1;
                 if(!defer)Choose(z,path,mods);
-                if(e.ClickCount==2&&mods==ModifierKeys.None){
-                    if(rename)Dispatcher.BeginInvoke(new Action(()=>{
-                        if(tile.IsLoaded&&scope==z&&chosen.Count==1&&chosen.Contains(path))EditName(tile,label,path);
-                    }));
-                    else open();
-                    return;
+                if(action==TileClick.Open){
+                    open();return;
                 }
-                if(chosen.Contains(path)&&tile.CaptureMouse())start=e.GetPosition(tile);
+                // Capture keeps drag tracking alive outside the tile. A release delivered
+                // to the same tile is still a valid click if capture was unavailable.
+                if(chosen.Contains(path)){
+                    start=e.GetPosition(tile);
+                    tile.CaptureMouse();
+                }
             };
-            tile.MouseLeftButtonUp+=delegate{
+            tile.MouseLeftButtonUp+=delegate(object sender,MouseButtonEventArgs e){
+                bool click=start.HasValue&&plain&&!defer&&(e.GetPosition(tile)-start.Value).Length<6&&
+                    Keyboard.Modifiers==ModifierKeys.None;
                 if(start.HasValue&&defer)Choose(z,path,ModifierKeys.None);
                 start=null;tile.ReleaseMouseCapture();
+                if(!click||scope!=z||chosen.Count!=1||!chosen.Contains(path))return;
+                lastTile.Target=tile;lastPress=pressedAt;
+                if(action==TileClick.Rename&&!SystemItems.Is(path))QueueRename(z,tile,label,path,limit);
             };
             tile.LostMouseCapture+=delegate{start=null;};
             tile.MouseMove+=delegate(object sender,MouseEventArgs e){
-                if(!start.HasValue)return;
+                if(!start.HasValue||!tile.IsMouseCaptured)return;
                 if(e.LeftButton!=MouseButtonState.Pressed){start=null;tile.ReleaseMouseCapture();return;}
                 if((e.GetPosition(tile)-start.Value).Length<6)return;
                 start=null;tile.ReleaseMouseCapture();
-                namePress.Target=null;
+                CancelTileClick();
                 var batch=OrderFor(z).Where(chosen.Contains).ToArray();
                 if(scope==z&&batch.Contains(path,Organizer.Paths))DragFiles(tile,z,batch);
             };
