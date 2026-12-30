@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -43,7 +43,7 @@ namespace Freeworker {
             foreach(var z in Data.Zones){fix(z.Paths);z.Folder=map(z.Folder);}
             fix(Data.Managed);fix(Data.Excluded);fix(desktopFiles);
             foreach(var list in mirrors.Values)fix(list);
-            ClearChoices();Schedule();if(redraw)Refresh();
+            ClearChoices();Schedule();if(redraw){Flush();Refresh();}
         }
         internal void EditName(Border tile,TextBlock label,string path){
             if(EditingFile!=null||SystemItems.Is(path)||string.IsNullOrEmpty(Path.GetFileName(path)))return;

@@ -2,7 +2,7 @@
 
 freeworker 把 Windows 桌面上的项目整理到可移动、可折叠的分区里。设计时首先确定了一条规则，**拖到普通分区空白处只改变图标的归属和顺序，拖进真实文件夹或回收站会操作原件**。这条规则也决定了自动归类如何处理手动操作、关联目录断开时显示什么，以及退出时怎样恢复原桌面。
 
-本文按版本回顾主要改动，再以 2.0.2 的源码说明各部分如何配合。想先看运行效果，可以直接从下面的构建与测试开始。
+本文按版本回顾主要改动，再以 2.0.4 的源码说明各部分如何配合。想先看运行效果，可以直接从下面的构建与测试开始。
 
 ## 从源码构建
 
@@ -40,6 +40,19 @@ freeworker 把 Windows 桌面上的项目整理到可移动、可折叠的分区
 1.4 将系统菜单交给 [NativeMenu.cs](../src/NativeMenu.cs)。图标获取鼠标焦点时拦截自动滚动请求，避免图标在两次点击之间移位。列表内容和尺寸不变时保留原控件。
 
 1.5 在 ZoneWindow 中把临时预览和持久化的 Collapsed 字段分开。进入和离开分别等待 180 和 280 毫秒。编辑、菜单与拖动期间延后收回。Ui.ApplyFonts 从本机可用字体里选择中英文字体，标题默认继承界面设置。界面测试覆盖临时展开时的布局保持、单击与双击、字体切换和保存。
+
+## 2.0.4 区分双击图案和双击文字
+
+文件名控件会预留两行高度，短文件名两侧和下方都可能留白。[Selection.cs](../src/Selection.cs) 用 WPF 的 GetPositionFromPoint 检查文字位置，关闭就近吸附。第一次按下时记住命中的标签，第二次必须命中同一个标签且只选中了这一项，才进入改名。拖动和取消选择会清除记录。UiTests 覆盖重复单击、图案与文字混点、空白边距、第二行文字和实际改名。
+
+[MakeIcon.cs](../tools/MakeIcon.cs) 生成透明底的单色字母。文件图标使用中性灰，窗口和托盘在浅色、深色任务栏上分别使用深色和浅色字母。小尺寸按像素对齐横边，避免白色描边挤占细节。
+
+## 2.0.3 桌面恢复与文件跟踪
+
+- [LayerSync.cs](../src/LayerSync.cs) 在后台串行切换图标层，操作完成后检查最新显示要求。隐藏失败时，DesktopLayer 清理自己的窗口属性。GuardTests 在隔离窗口上检查失败重试和异常退出恢复。
+- [FolderWatches.cs](../src/FolderWatches.cs) 分开限制本地目录和 UNC 共享的并发连接数，使用 32 KB 通知缓冲。缓冲溢出时保留监听并补扫，手动固定的本地文件可按已知文件标识在原目录恢复名称。无法核实的改名或跨盘移动仍可能需要重新固定。
+- [FolderTracking.cs](../src/FolderTracking.cs) 合并改名事件并随批次写盘。[DisplayLayout.cs](../src/DisplayLayout.cs) 处理屏幕布局切换。[ZoneTiles.cs](../src/ZoneTiles.cs) 复用当前页未变化的控件，路径大小写变化时更新文字和事件绑定。
+- [Diag.cs](../src/Diag.cs) 在后台写入操作名、异常类型和错误码，单份日志上限为 512 KB。StabilityTests 检查轮转、脱敏、56 个目录的监听、真实改名、模拟溢出和重连。未在真实网络共享上验证断线恢复。
 
 ## 2.0.2 双屏显示与备份保留规则
 
@@ -210,7 +223,7 @@ UiTests.cs 验证 Ctrl 切换、反向 Shift 范围、框选命中与落空，�
 
 **排查问题时先缩小范围。** 文件被重复收录时，先在 `Organizer.Sync` 检查 `Managed`、`Excluded` 和各分区的 `Paths`。缩放异常时，先运行 `ResizeTests` 排查几何计算，再看 `UiTests.cs` 中的 `VerifyGrips` 如何检查命中区域和坐标换算。改名时丢字可从 `VerifyInlineTitle` 入手，它会在输入后主动刷新窗口，并检查提交前后的标题。
 
-正常构建直接嵌入 `src/freeworker.ico`。若修改了 [图标绘制代码](../tools/MakeIcon.cs)，可在默认构建完成后生成一个单独的候选文件和预览图。
+正常构建使用 src 目录内的三份 ICO 文件。若修改了 [图标绘制代码](../tools/MakeIcon.cs)，可在默认构建完成后生成 candidate.ico、candidate.ink.ico、candidate.silver.ico 和预览图。
 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

@@ -2,15 +2,21 @@
 
 **给 Windows 桌面分区，文件留在原处。** 可以让新文件自动归类，也可以自己拖放，或把常用文件夹的内容放在桌面上。鼠标移开时分区淡出，移回来就能看清图标和名称。
 
-[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[**安装版 MSI**](https://github.com/starlight020126/freeworker/releases/download/v2.0.2/freeworker-2.0.2-setup.msi)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
+[**官网与交互演示**](https://starlight020126.github.io/freeworker/)　·　[**下载 Windows 版 EXE**](https://github.com/starlight020126/freeworker/releases/latest/download/freeworker.exe)　·　[**安装版 MSI**](https://github.com/starlight020126/freeworker/releases/download/v2.0.4/freeworker-2.0.4-setup.msi)　·　[发行包与校验值](https://github.com/starlight020126/freeworker/releases/latest)　·　[使用说明](使用说明.txt)　·　[完整制作过程](docs/DEVELOPMENT.md)　·　[反馈问题](https://github.com/starlight020126/freeworker/issues)
 
 ![freeworker 桌面工作台与分区列表](docs/images/desktop.png)
 
-## 2.0.2 · 双屏显示与布局备份
+## 2.0.4 · 减少误改名，更新单色图标
+
+双击图案打开，双击文件名文字改名。选中后再单击名称不会进入编辑。点击空白处或按 Esc 取消选择。托盘和任务栏上的 FW 图标随 Windows 主题切换深浅。
+
+这次也包含 2.0.3 的改进。切换原桌面图标时，程序会在后台等待 Windows 响应。外部改名按批次保存，目录监听取消了 48 个的限制。[查看更新记录](CHANGELOG.md)
+
+## 双屏显示与布局备份
 
 分区按所在屏幕的缩放比例绘制图标和文字。跨屏拖动时会重新请求适合目标屏幕的图标尺寸。已验证 80 组模拟双屏布局，实体 2K 双屏的清晰度仍待实机验证。
 
-> **升级前请注意**　首次运行 2.0.2 会清理较早的自动布局备份，只保留最近两份。如需保留旧记录，请提前通过「偏好设置 → 打开目录」把需要的 layout-history 文件复制到其他目录。手动场景和导出文件单独保留。
+> **升级前请注意**　从 2.0.1 及更早版本升级时，首次运行会清理较早的自动布局备份，只保留最近两份。如需保留旧记录，请提前通过「偏好设置 → 打开目录」把需要的 layout-history 文件复制到其他目录。手动场景和导出文件单独保留。
 
 ## 桌面搜索与场景切换
 
@@ -127,7 +133,7 @@
 
 ## 下载校验与兼容性
 
-当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v2.0.2)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
+当前 EXE 未进行代码签名。在下载目录打开 PowerShell，运行以下命令，把结果与[对应发行页](https://github.com/starlight020126/freeworker/releases/tag/v2.0.4)的 `SHA256SUMS.txt` 对照。源码自行编译的二进制文件可能有不同的哈希值。
 
 ```powershell
 Get-FileHash .\freeworker.exe -Algorithm SHA256
@@ -146,7 +152,7 @@ Get-FileHash .\freeworker.exe -Algorithm SHA256
 
 程序输出到 `build\freeworker.exe`。测试需要交互式 Windows 桌面，会短暂出现托盘图标。请先阅读[构建与测试说明](docs/BUILD.md)。
 
-- [从 1.0 到 2.0.2 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
+- [从 1.0 到 2.0.4 的完整制作过程](docs/DEVELOPMENT.md)记录了技术选择、归类规则、桌面图标恢复、透明窗口命中、拖动和中文改名的实现与调试。
 - [版本记录](CHANGELOG.md)列出各版本改动。早期提交按保存下来的五份源码快照整理，提交时间代表归档入库时间。
 - [MIT 许可证](LICENSE)允许使用、修改和分发，包括商用。请保留版权和许可声明。欢迎通过 Issues 和 Pull Requests 反馈或贡献。
 

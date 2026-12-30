@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -69,6 +69,20 @@ namespace Freeworker
                 var d=Data.Zones[0];var pin=Data.Zones[2];
                 var zw=windows[d];
                 if(!zw.IsVisible||d.Paths.Count!=4||windows.Count!=6||hwnd==IntPtr.Zero)throw new Exception("Initial windows");
+                var originalPins=pin.Paths.ToArray();
+                var keptTile=Descendants<Border>(windows[pin]).Single(t=>t.Tag as string==originalPins[0]);
+                Pin(pin,new[]{originalPins[2]},originalPins[0].ToUpperInvariant(),true);
+                if(!pin.Paths.SequenceEqual(new[]{originalPins[2],originalPins[0],originalPins[1]})||
+                    !Descendants<Border>(windows[pin]).Contains(keptTile))throw new Exception("case-insensitive insert or tile reuse");
+                pin.Paths=originalPins.ToList();windows[pin].Render();
+                var invalid=new ZoneGlass(new Grid());
+                invalid.Apply(new Layout{Opacity=-11,HoverOpacity=301,Roundness=-1,TintColor="invalid"},-1);
+                invalid.Transition(false,false);
+                if(invalid.BackgroundAlpha!=0||invalid.ContentAlpha!=0)throw new Exception("alpha below zero");
+                invalid.Transition(true,false);
+                if(invalid.BackgroundAlpha!=1)throw new Exception("alpha over one");
+                pin.Color=int.MaxValue;windows[pin].Render();pin.Color=2;windows[pin].Render();
+                Console.WriteLine("OK mixed-case insertion, retained tile and invalid appearance bounds");
                 var emptyBin=Shell.BinImage(false);var fullBin=Shell.BinImage(true);
                 if(emptyBin==null||fullBin==null||!Shell.BinFull().HasValue)throw new Exception("Bin state");
                 CaptureBin("empty",emptyBin);CaptureBin("full",fullBin);
@@ -293,6 +307,9 @@ namespace Freeworker
                 File.WriteAllText(oldName,"rename");pin.Paths.Add(oldName);
                 File.Move(oldName,nextName);
                 await Await(()=>pin.Paths.Contains(nextName)&&!pin.Paths.Contains(oldName),"external rename");
+                string renameWarning;
+                var savedRename=store.Load(out renameWarning);
+                if(savedRename==null||!savedRename.Zones.Any(z=>z.Paths.Contains(nextName)))throw new Exception("rename not persisted immediately");
                 await Await(()=>identities.ContainsKey(nextName),"pin identity");
                 var inDesk=Path.Combine(desk,"外部移动.txt");
                 File.WriteAllText(inDesk,"move");pin.Paths.Add(inDesk);Scan();
@@ -336,7 +353,37 @@ namespace Freeworker
                 var tileForName=(Border)Descendants<Border>(windows[pin]).First(b=>download.Equals(b.Tag));
                 var labelForName=Descendants<TextBlock>(tileForName).First(t=>t.IsHitTestVisible&&t.Text==DesktopScan.Label(download));
                 windows[pin].Activate();windows[pin].UpdateLayout();
+                var twoLines=Ui.Text("资料\nFW",12,"White");
+                twoLines.TextWrapping=TextWrapping.Wrap;
+                twoLines.TextAlignment=TextAlignment.Center;twoLines.LineHeight=16;
+                twoLines.Measure(new Size(84,34));twoLines.Arrange(new Rect(0,0,84,34));
+                if(!NameHit(twoLines,new Point(42,8))||!NameHit(twoLines,new Point(42,24))||
+                   NameHit(twoLines,new Point(2,24))||NameHit(twoLines,new Point(79,8)))throw new Exception("multiline bounds");
+                var namePoint=new Point(labelForName.ActualWidth/2,8);
+                var gapPoint=new Point(1,8);
+                if(!NameHit(labelForName,namePoint)||NameHit(labelForName,gapPoint)||
+                    NameHit(labelForName,new Point(namePoint.X,30)))throw new Exception("name bounds "+
+                    labelForName.Text+" "+labelForName.RenderSize+" "+NameHit(labelForName,namePoint)+" "+NameHit(labelForName,gapPoint)+" "+NameHit(labelForName,new Point(namePoint.X,30)));
+                int safeOpens=0;
+                windows[pin].OpenOverride=p=>safeOpens++;
+                Action<FrameworkElement,int> tap=(el,count)=>{
+                    TestClick(el,count,false);
+                    el.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
+                };
+                TestLabelPoint=namePoint;
+                tap(labelForName,1);tap(labelForName,1);
+                if(EditingFile!=null||!chosen.Contains(download))throw new Exception("single press edited selection");
+                tap(tileForName,1);tap(labelForName,2);
+                TestLabelPoint=gapPoint;
+                tap(labelForName,1);tap(labelForName,2);
+                await Task.Delay(80);
+                if(EditingFile!=null||safeOpens!=2)throw new Exception("mixed or blank hits triggered rename");
+                Console.WriteLine("OK single, repeated single, mixed, empty margin, second line and double click");
+                windows[pin].OpenOverride=null;
+                TestLabelPoint=namePoint;
+                tap(labelForName,1);
                 TestClick(labelForName,2,false);
+                TestLabelPoint=null;
                 tileForName.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=System.Windows.Input.Mouse.MouseUpEvent});
                 await Task.Delay(140);
                 var renameBox=System.Windows.Input.Keyboard.FocusedElement as TextBox;

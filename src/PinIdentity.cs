@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
@@ -19,14 +19,35 @@ namespace Freeworker{
         static extern bool GetFileInformationByHandle(SafeFileHandle handle,out FileInfoNative value);
         static string Identity(string path){
             try{
-                if(path.Length<4||path[1]!=':'||new DriveInfo(path.Substring(0,3)).DriveType!=DriveType.Fixed)return null;
+                if(string.IsNullOrEmpty(path)||path.Length<4||!char.IsLetter(path[0])||
+                   path[1]!=':'||path[2]!='\\'||SystemItems.Is(path))return null;
+                if(new DriveInfo(path.Substring(0,3)).DriveType!=DriveType.Fixed)return null;
                 using(var handle=CreateFile(path,0,7,IntPtr.Zero,3,0x02200000,IntPtr.Zero)){
                     FileInfoNative f;
                     if(handle.IsInvalid||!GetFileInformationByHandle(handle,out f)||f.links!=1||
                        f.volume==0||(f.attributes&0x400)!=0||(f.indexHigh==0&&f.indexLow==0))return null;
                     return string.Join("-",f.volume,f.indexHigh,f.indexLow,f.createdHigh,f.createdLow);
                 }
-            }catch{return null;}
+            }catch(Exception ex){Diag.Write("Pin.Identity",ex);return null;}
+        }
+        // Only after a dropped notification batch. Match known, single-link local
+        // file IDs in the original parent. Never infer a rename from a similar name.
+        internal static void RecoverNames(IEnumerable<string> missing,Dictionary<string,string> prior,Dictionary<string,string> created){
+            var dirs=new HashSet<string>(Organizer.Paths);
+            var ids=new HashSet<string>();
+            foreach(var path in missing){
+                string id;
+                if(!prior.TryGetValue(path,out id))continue;
+                dirs.Add(Path.GetDirectoryName(path));ids.Add(id);
+            }
+            foreach(var dir in dirs){
+                try{
+                    foreach(var path in Directory.EnumerateFileSystemEntries(dir)){
+                        string id=Identity(path);
+                        if(id!=null&&ids.Contains(id))created[path]=id;
+                    }
+                }catch(Exception ex){Diag.Write("Pin.Reconcile",ex);}
+            }
         }
         internal static Dictionary<string,string> Capture(IEnumerable<string> paths){
             var result=new Dictionary<string,string>(Organizer.Paths);
@@ -60,7 +81,7 @@ namespace Freeworker{
                 FollowName(move.Key,move.Value,false);
                 changed=true;
             }
-            if(changed)Refresh();
+            if(changed){Flush();Refresh();}
             return changed;
         }
     }

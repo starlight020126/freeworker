@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -12,28 +12,43 @@ namespace Freeworker
         internal static bool Mirror(Zone z) { return !String.IsNullOrWhiteSpace(z.Folder); }
         internal static bool Sync(Layout layout, IList<string> desktop,bool add=true)
         {
-            if (desktop == null || (!layout.AutoSort && layout.Rules.Count==0)) return false;
-            var current = new HashSet<string>(desktop, Paths);
-            var managed = new HashSet<string>(layout.Managed, Paths);
-            var skipped = new HashSet<string>(layout.Excluded, Paths);
-            var known = new HashSet<string>(Paths);
-            bool changed = false;
+            if(desktop==null)return false;
+            var managed=new HashSet<string>(Paths);
+            bool changed=layout.Managed.RemoveAll(p=>!managed.Add(p))>0;
+            if(!layout.AutoSort&&layout.Rules.Count==0)return changed;
+            var current=new HashSet<string>(desktop,Paths);
+            var skipped=new HashSet<string>(layout.Excluded,Paths);
+            var known=new HashSet<string>(Paths);
             foreach (var zone in layout.Zones.Where(z => !Mirror(z)))
             {
                 if (layout.AutoSort && zone.Paths.RemoveAll(p => managed.Contains(p) && !current.Contains(p)) > 0) changed = true;
                 known.UnionWith(zone.Paths);
             }
-            if (layout.AutoSort && layout.Managed.RemoveAll(p => !current.Contains(p) || !known.Contains(p)) > 0) changed = true;
-            foreach(var file in desktop.Where(p=>!skipped.Contains(p)&&!known.Contains(p)&&!SystemItems.Is(p)).Distinct(Paths).ToArray()){
-                string id;
-                if(!layout.Rules.TryGetValue(System.IO.Path.GetExtension(file).ToLowerInvariant(),out id))continue;
-                var target=layout.Zones.FirstOrDefault(z=>z.Id==id&&!Mirror(z));
-                if(target==null||System.IO.Directory.Exists(file))continue;
-                target.Add(new[]{file});known.Add(file);layout.Managed.Add(file);changed=true;
+            if(layout.AutoSort){
+                managed.IntersectWith(current);
+                managed.IntersectWith(known);
+                if(layout.Managed.RemoveAll(p=>!managed.Contains(p))>0)changed=true;
             }
-            if(!add||!layout.AutoSort)return changed;
-            var groups = desktop.Where(p => !skipped.Contains(p) && !known.Contains(p))
-                .Distinct(Paths).GroupBy(DesktopScan.Category).OrderBy(g => g.Key);
+            var groups=new SortedDictionary<int,List<string>>();
+            foreach(var file in desktop.Distinct(Paths)){
+                if(skipped.Contains(file)||known.Contains(file))continue;
+                string id;
+                Zone target=null;
+                if(!SystemItems.Is(file)&&layout.Rules.TryGetValue(System.IO.Path.GetExtension(file).ToLowerInvariant(),out id))
+                    target=layout.Zones.FirstOrDefault(z=>z.Id==id&&!Mirror(z));
+                if(target==null&&(!add||!layout.AutoSort))continue;
+                // Classify once, including directories whose name matches an extension rule.
+                int category=DesktopScan.Category(file);
+                if(target!=null&&category!=3){
+                    target.Add(new[]{file});
+                    if(managed.Add(file))layout.Managed.Add(file);
+                    changed=true;
+                }else if(add&&layout.AutoSort){
+                    List<string> group;
+                    if(!groups.TryGetValue(category,out group))groups.Add(category,group=new List<string>());
+                    group.Add(file);
+                }
+            }
             foreach (var group in groups)
             {
                 Zone z = layout.Zones.FirstOrDefault(a => !Mirror(a) && a.CategoryId == group.Key);
@@ -42,9 +57,9 @@ namespace Freeworker
                     z = new Zone { CategoryId = group.Key, Color = group.Key, Title = DesktopScan.Categories[group.Key] };
                     layout.Zones.Add(z);
                 }
-                var items = group.OrderBy(p => DesktopScan.Label(p), StringComparer.CurrentCultureIgnoreCase).ToList();
+                var items = group.Value.OrderBy(p => DesktopScan.Label(p), StringComparer.CurrentCultureIgnoreCase).ToList();
                 z.Add(items);
-                layout.Managed.AddRange(items);
+                layout.Managed.AddRange(items.Where(managed.Add));
                 changed = true;
             }
             return changed;
@@ -73,28 +88,28 @@ namespace Freeworker
             layout.AutoSort = false;
             // Keep current groups, including the category used when auto sorting resumes.
         }
+        const double ColumnGap=12, RowGap=4;
         internal static bool Arrange(Layout layout, Rect area)
         {
             int n = layout.Zones.Count;
             if (n == 0) return false;
-            const double gap = 12;
             double margin = 22;
             double w = Math.Max(244, area.Width - margin * 2), h = Math.Max(160, area.Height - margin * 2);
-            int maxCols = Math.Max(1, (int)((w + gap) / (244 + gap)));
-            int maxRows = Math.Max(1, (int)((h + gap) / (160 + gap)));
-            int rows = Math.Min(n, Math.Min(maxRows, Math.Max(1, (int)((h + gap) / 242))));
+            int maxCols = Math.Max(1, (int)((w + ColumnGap) / (244 + ColumnGap)));
+            int maxRows = Math.Max(1, (int)((h + RowGap) / (160 + RowGap)));
+            int rows = Math.Min(n, Math.Min(maxRows, Math.Max(1, (int)((h + RowGap) / (230 + RowGap)))));
             int cols = Math.Min(maxCols, (n + rows - 1) / rows);
             rows = Math.Min(maxRows, (n + cols - 1) / cols);
-            double width = Math.Min(388, Math.Floor((w - gap * (cols - 1)) / cols));
-            double height = Math.Min(n == 1 ? 400 : 328, Math.Floor((h - 4 * (rows - 1)) / rows));
+            double width = Math.Min(388, Math.Floor((w - ColumnGap * (cols - 1)) / cols));
+            double height = Math.Min(n == 1 ? 400 : 328, Math.Floor((h - RowGap * (rows - 1)) / rows));
             for (int i = 0; i < n; i++)
             {
                 var z = layout.Zones[i];
                 z.Width = width; z.Height = height;
                 int cell = i % (cols * rows);
                 int overflow = i / (rows * cols);
-                z.Left = area.Right - margin - width - (cell / rows) * (width + gap) - 14 * (overflow % 5);
-                z.Top = area.Top + margin + (cell % rows) * (height + 4) + 14 * (overflow % 5);
+                z.Left = area.Right - margin - width - (cell / rows) * (width + ColumnGap) - 14 * (overflow % 5);
+                z.Top = area.Top + margin + (cell % rows) * (height + RowGap) + 14 * (overflow % 5);
                 Clamp(z, new[] { area },layout.BarHeight);
             }
             return n > cols * rows;
@@ -108,7 +123,7 @@ namespace Freeworker
                 width=Math.Min(width,244);height=Math.Min(height,164);
                 foreach(var sibling in l.Zones.Where(k=>k!=z).OrderByDescending(k=>k.Left).ThenBy(k=>k.Top))
                 {
-                    double left=sibling.Left-width-12;
+                    double left=sibling.Left-width-ColumnGap;
                     double top=sibling.Top;
                     var proposed=new Rect(left,top,width,height);
                     var pad=proposed;pad.Inflate(5,5);
@@ -119,7 +134,7 @@ namespace Freeworker
                 }
             }
             z.Width = width; z.Height = height;
-            for (double x = a.Right - width - 22; x >= a.Left; x -= width + 12)
+            for (double x = a.Right - width - 22; x >= a.Left; x -= width + ColumnGap)
                 for (double y = a.Top + 22; y + height <= a.Bottom; y += 24)
                 {
                     var r = new Rect(x - 5, y - 5, width + 10, height + 10);
@@ -132,6 +147,7 @@ namespace Freeworker
         }
         internal static void Clamp(Zone z, Rect[] screens,int bar=48)
         {
+            if(screens==null||screens.Length==0)return;
             var r = new Rect(z.Left, z.Top, z.Width, z.Collapsed ? bar : z.Height);
             Rect a = screens.OrderByDescending(s => { var i = Rect.Intersect(s,r); return i.IsEmpty ? 0 : i.Width*i.Height; }).First();
             z.Width = Math.Min(Math.Max(244, z.Width), a.Width);

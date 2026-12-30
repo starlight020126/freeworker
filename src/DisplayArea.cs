@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Interop;
@@ -33,13 +33,15 @@ namespace Freeworker {
                 uint x,y;
                 IntPtr monitor=MonitorFromPoint(new System.Drawing.Point(r.X+r.Width/2,r.Y+r.Height/2),2);
                 if(GetDpiForMonitor(monitor,0,out x,out y)==0&&x>=96&&x<=768)return x/96.0;
-            }catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
-            return Forms.Screen.PrimaryScreen.WorkingArea.Width/Math.Max(1,SystemParameters.WorkArea.Width);
+            }catch(DllNotFoundException err){Diag.Write("DisplayArea",err);}catch(EntryPointNotFoundException err){Diag.Write("DisplayArea",err);}
+            var primary=Forms.Screen.PrimaryScreen;
+            return primary==null?1:Math.Max(1,primary.WorkingArea.Width/Math.Max(1,SystemParameters.WorkArea.Width));
         }
         static DisplayArea[] current;
         internal static DisplayArea[] All{get{return current??(current=Read());}}
         internal static DisplayArea[] Read(){
             var screens=Forms.Screen.AllScreens.OrderByDescending(s=>s.Primary).ToArray();
+            if(screens.Length==0)return current??new[]{new DisplayArea(SystemParameters.WorkArea,1,1,"fallback")};
             double primary=Dpi(screens[0]);
             return screens.Select(s=>{
                 var r=s.WorkingArea;
@@ -53,7 +55,7 @@ namespace Freeworker {
         }
         // Layout files from 2.0.1 store every display in primary-screen units.
         internal static void UpgradeLayout(Layout data,DisplayArea[] displays){
-            if(data.PerMonitorUnits)return;
+            if(data.PerMonitorUnits||displays==null||displays.Length==0)return;
             double basis=displays[0].Scale;
             foreach(var z in data.Zones){
                 var rect=new Rect(z.Left*basis,z.Top*basis,z.Width*basis,(z.Collapsed?data.BarHeight:z.Height)*basis);

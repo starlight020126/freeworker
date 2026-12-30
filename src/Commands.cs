@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -20,6 +20,7 @@ namespace Freeworker
                 "「只显示分区」会暂时收起 Windows 图标。隐藏分区或退出时恢复原来的显示状态。\n\n"+
                 "新建分区后可从资源管理器拖入项目，也可以在分区间拖动。移除仅取消显示，不会删除原文件。\n\n"+
                 "关联文件夹会显示该目录的第一层内容，自动跟踪本地文件变动，按 F5 可刷新。要更改文件，请打开源文件夹。\n\n"+
+                "双击图标打开，双击文件名文字或选中后按 F2 改名。点空白处或按 Esc 取消选中。\n\n"+
                 "拖标题移动，双击名称改名，回车保存，Esc 取消。双击空白处折叠或展开。\n\n"+
                 "拖左右边改宽度，拖上下边改高度，拖四角同时缩放。\n\n"+
                 "移入分区，点左上角三横菜单 → 视图 → 图标大小。选「跟随全局」可恢复默认大小。\n\n"+
@@ -216,7 +217,7 @@ namespace Freeworker
                     if(File.Exists(InstalledLink()))return true;
                     using(var k=Registry.CurrentUser.OpenSubKey(RunKey))
                         return k!=null&&String.Equals(k.GetValue("freeworker") as string,AutoCommand,StringComparison.OrdinalIgnoreCase);
-                }catch{return false;}
+                }catch(Exception err){Diag.Write("Commands",err);return false;}
             }
         }
         public void StartWithWindows(){
@@ -242,10 +243,6 @@ namespace Freeworker
         {
             Data.OnlyZones=!Data.OnlyZones;
             Update(true);
-        }
-        public void RestoreIcons(bool silent=false)
-        {
-            if(!desktop.Restore()&&!silent)Info("暂时无法恢复系统图标。请在桌面空白处右键，选择「查看 → 显示桌面图标」。");
         }
     }
 }

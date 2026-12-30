@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,7 +15,6 @@ namespace Freeworker
         readonly Grid contents;
         Layout settings;
         bool drag,editing,lastFade;int lastIdle,lastHover;
-        int color=-1;
         public ZoneGlass(Grid foreground)
         {
             contents=foreground;
@@ -34,8 +33,9 @@ namespace Freeworker
         }
         public void Apply(Layout layout,int index)
         {
-            color=index;shade.Background=Ui.B(String.IsNullOrEmpty(layout.TintColor)?Ui.Shades[color]:layout.TintColor);
-            ((Border)Children[0]).CornerRadius=shade.CornerRadius=new CornerRadius(layout.Roundness);
+            string tint=layout.TintColor;
+            shade.Background=Ui.B(Layout.ValidTint(tint)?tint:Ui.Palette(Ui.Shades,index));
+            ((Border)Children[0]).CornerRadius=shade.CornerRadius=new CornerRadius(Math.Max(0,Math.Min(16,layout.Roundness)));
             bool initial=settings==null;
             settings=layout;
             if(!initial&&IsVisible&&shade.HasAnimatedProperties&&lastIdle==layout.Opacity&&lastHover==layout.HoverOpacity&&lastFade==layout.FadeContents)return;
@@ -55,9 +55,10 @@ namespace Freeworker
         {
             if(settings==null)return;
             active=active||editing;
-            double alpha=(active?settings.HoverOpacity:settings.Opacity)/100.0;
+            double alpha=Math.Max(0,Math.Min(1,(active?settings.HoverOpacity:settings.Opacity)/100.0));
             double icons=active || !settings.FadeContents ? 1.0 : alpha;
-            int duration=animate&&SystemParameters.ClientAreaAnimation ? (active?settings.FadeMs:settings.FadeMs*6/5) : 0;
+            int ms=Math.Max(0,Math.Min(600,settings.FadeMs));
+            int duration=animate&&SystemParameters.ClientAreaAnimation ? (active?ms:ms*6/5) : 0;
             Fade(shade,alpha,duration);Fade(contents,icons,duration);
         }
         static void Fade(UIElement layer,double target,int duration)

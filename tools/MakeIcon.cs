@@ -1,4 +1,4 @@
-// Build with .NET Framework 4.x csc and System.Drawing. No assets required.
+﻿// Build with .NET Framework 4.x csc and System.Drawing. No assets required.
 using System;
 using System.IO;
 using System.Drawing;
@@ -10,20 +10,24 @@ internal static class MakeIcon
 {
     static readonly int[] Sizes = { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 };
 
-    static void Draw(Graphics g, int size)
+    // Transparent monogram. Fit horizontal edges to whole device pixels at each size.
+    static void Draw(Graphics g,int size,Color color)
     {
-        g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var mark=new GraphicsPath(FillMode.Winding))
+        g.SmoothingMode=SmoothingMode.None;
+        g.PixelOffsetMode=PixelOffsetMode.Half;
+        Func<float,float,PointF> p=(x,y)=>new PointF(x/2f,(float)Math.Round(y*size/32f)*16f/size);
+        using(var ink=new SolidBrush(color))
         {
-            mark.AddPolygon(new PointF[]{new PointF(.7f,1.5f),new PointF(12.8f,1.5f),new PointF(12.1f,3.8f),new PointF(3.1f,3.8f),new PointF(3.1f,5.5f),new PointF(6.7f,5.5f),new PointF(7.2f,7.7f),new PointF(3.1f,7.7f),new PointF(3.1f,14.5f),new PointF(.7f,14.5f)});
-            mark.AddPolygon(new PointF[]{new PointF(3.9f,8.5f),new PointF(6.2f,8.5f),new PointF(6.95f,11.3f),new PointF(8.5f,5.5f),new PointF(10.5f,5.5f),new PointF(12,11.3f),new PointF(13.5f,5.5f),new PointF(15.8f,5.5f),new PointF(13.2f,14.5f),new PointF(10.9f,14.5f),new PointF(9.45f,9.4f),new PointF(8.1f,14.5f),new PointF(5.7f,14.5f)});
-            using(var edge=new Pen(Color.FromArgb(225,255,255,255),size<=24?1.1f:.55f)){
-                edge.LineJoin=LineJoin.Round;g.DrawPath(edge,mark);
-            }
-            using(var ink=new SolidBrush(Color.FromArgb(12,15,19)))g.FillPath(ink,mark);
+            float left=(float)Math.Round(size/32.0,MidpointRounding.AwayFromZero)*32/size;
+            float stem=(float)Math.Round(size*6.0/32)*32/size;
+            g.FillPolygon(ink,new[]{p(left,3),p(27,3),p(25,8),p(stem,8),p(stem,12),
+                p(13,12),p(14.4f,17),p(stem,17),p(stem,29),p(left,29)});
+            g.FillPolygon(ink,new[]{p(8,19),p(12.5f,19),p(13.6f,23),p(17.2f,12),
+                p(21.5f,12),p(24.6f,23),p(27.5f,12),p(32,12),p(27.1f,29),
+                p(22.5f,29),p(19.2f,19),p(16.2f,29),p(11.1f,29)});
         }
     }
-    static Bitmap Render(int size)
+    static Bitmap Render(int size,Color color)
     {
         const int aa = 8;
         var result = new Bitmap(size, size, PixelFormat.Format32bppArgb);
@@ -33,7 +37,7 @@ internal static class MakeIcon
             using (Graphics g = Graphics.FromImage(high))
             {
                 g.ScaleTransform(n / 16f, n / 16f);
-                Draw(g, size);
+                Draw(g,size,color);
             }
             var locked = high.LockBits(new Rectangle(0, 0, n, n), ImageLockMode.ReadOnly, high.PixelFormat);
             int stride = locked.Stride;
@@ -91,11 +95,11 @@ internal static class MakeIcon
         }
     }
 
-    static void WriteIcon(string file)
+    static void WriteIcon(string file,Color color,int count)
     {
-        var parts = new byte[Sizes.Length][];
+        var parts = new byte[count][];
         for (int i = 0; i < parts.Length; i++)
-            using (var image = Render(Sizes[i])) parts[i] = Encode(image);
+            using (var image = Render(Sizes[i],color)) parts[i] = Encode(image);
         using (var w = new BinaryWriter(File.Create(file)))
         {
             w.Write((short)0); w.Write((short)1); w.Write((short)parts.Length);
@@ -115,37 +119,29 @@ internal static class MakeIcon
     static void Main(string[] args)
     {
         if (args.Length < 1) throw new ArgumentException("MakeIcon.exe target.ico [preview.png]");
-        WriteIcon(args[0]);
-        using (var preview = new Bitmap(708, 600))
-        using (var g = Graphics.FromImage(preview))
-        {
-            g.Clear(Color.FromArgb(246, 247, 251));
-            using (var dark = new SolidBrush(Color.FromArgb(32, 33, 44)))
-                g.FillRectangle(dark, 0, 300, preview.Width, 300);
-            int x = 22;
-            for (int i = Sizes.Length - 1; i >= 0; i--)
-            {
-                int n = Sizes[i];
-                // Legacy System.Drawing selects the 128px DIB for a 256px
-                // request because ICO stores the 256px dimension as zero.
-                if (n == 256)
-                {
-                    using (var large = Render(n))
-                        for (int j = 0; j < 2; j++)
-                            g.DrawImageUnscaled(large, x, 150 - n / 2 + j * 300);
-                    x += n + 16;
-                    continue;
+        // Explorer chooses its own background. Use a neutral midtone for the
+        // file and separate solid silhouettes for light and dark Windows surfaces.
+        WriteIcon(args[0],Color.FromArgb(112,114,116),Sizes.Length);
+        var files=new[]{Path.ChangeExtension(args[0],"ink.ico"),Path.ChangeExtension(args[0],"silver.ico")};
+        var colors=new[]{Color.FromArgb(30,32,34),Color.FromArgb(234,236,238)};
+        int count=Array.IndexOf(Sizes,64)+1;
+        using(var preview=new Bitmap(472,216))
+        using(var g=Graphics.FromImage(preview)){
+            for(int row=0;row<2;row++){
+                WriteIcon(files[row],colors[row],count);
+                using(var bg=new SolidBrush(row==0?Color.FromArgb(245,246,247):Color.FromArgb(28,30,32)))
+                    g.FillRectangle(bg,0,row*108,preview.Width,108);
+                int x=37;
+                for(int i=count-1;i>=0;i--){
+                    int n=Sizes[i];
+                    using(var icon=new Icon(files[row],n,n)){
+                        if(icon.Width!=n||icon.Height!=n)throw new InvalidDataException("Invalid ICO entry");
+                        g.DrawIconUnstretched(icon,new Rectangle(x,54+row*108-n/2,n,n));
+                    }
+                    x+=n+26;
                 }
-                using (var icon = new Icon(args[0], n, n))
-                {
-                    if (icon.Width != n || icon.Height != n) throw new InvalidDataException("Invalid ICO entry");
-                    if (n == 96 || n == 40 || n == 20) continue;
-                    for (int j = 0; j < 2; j++)
-                        g.DrawIconUnstretched(icon, new Rectangle(x, 150 - n / 2 + j * 300, n, n));
-                }
-                x += n + 16;
             }
-            if (args.Length > 1) preview.Save(args[1], ImageFormat.Png);
+            if(args.Length>1)preview.Save(args[1],ImageFormat.Png);
         }
     }
 }

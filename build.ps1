@@ -9,7 +9,7 @@ $flags = @('/nologo','/codepage:65001','/platform:anycpu','/optimize+',"/lib:$fr
 Push-Location $PSScriptRoot
 try {
     $src = @(Get-ChildItem src\*.cs | ForEach-Object { $_.FullName })
-    $meta = @('/win32icon:src\freeworker.ico','/win32manifest:src\freeworker.manifest')
+    $meta = @('/win32icon:src\freeworker.ico','/resource:src\freeworker.ink.ico,Freeworker.Ink','/resource:src\freeworker.silver.ico,Freeworker.Silver','/win32manifest:src\freeworker.manifest')
     & "$framework\csc.exe" @flags @meta '/target:winexe' "/out:$Output\freeworker.exe" @src
     if ($LASTEXITCODE) { throw "Build failed" }
     Write-Host "Built $Output\freeworker.exe"

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -77,7 +77,7 @@ namespace Freeworker
                     cm.InvokeCommand(ref info);
                 }
                 return true;
-            }catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);return displayed;}
+            }catch(Exception ex){Diag.Write("NativeMenu",ex);return displayed;}
             finally{
                 if(hook!=null&&source!=null&&!source.IsDisposed)source.RemoveHook(hook);
                 if(menu!=IntPtr.Zero)DestroyMenu(menu);

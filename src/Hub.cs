@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
@@ -55,7 +55,8 @@ namespace Freeworker
             lastTab=tab;
             if(scroll!=null&&scroll.Tag as string=="zones")listOffset=scroll.VerticalOffset;
             var shell=new DockPanel();
-            var logo=new Image{Source=Ui.Logo(),Width=30,Height=30};
+            var logo=new Image{Source=Ui.Logo(),Width=30,Height=30,SnapsToDevicePixels=true};
+            RenderOptions.SetBitmapScalingMode(logo,BitmapScalingMode.HighQuality);
             var brand=Ui.Row(logo,Ui.Text("freeworker",20,Ui.Ink,true).Margin(10,0)).Margin(3);
             var tabs=Ui.Box(Ui.Row(Tab("桌面分区",0),Tab("场景与备份",3),Tab("壁纸与外观",1),Tab("偏好设置",2)),"#DEEAE7",9,3);
             tabs.Height=38;tabs.VerticalAlignment=VerticalAlignment.Center;
@@ -81,7 +82,7 @@ namespace Freeworker
                 var status=Ui.Row(Ui.Text("双击托盘图标",12,Ui.Muted).Margin(9,0,0,0),Ui.Text("打开管理",12,Ui.Muted).Margin(6));
                 foot.Child=Ui.LineUp(Ui.Row(toggle,status),Ui.Row(lockBtn,Ui.Btn("重新排列",app.Reflow,"White",Ui.Ink,"#EAEAF7").Margin(5)));
             }
-            else foot.Child=Ui.LineUp(Ui.Text("freeworker   2.0.2   ·   本地存储",12,Ui.Muted),Ui.Row(
+            else foot.Child=Ui.LineUp(Ui.Text("freeworker   2.0.4   ·   本地存储",12,Ui.Muted),Ui.Row(
                 Ui.Btn("导出布局",app.Export),Ui.Btn("导入布局",app.Import),Ui.Btn("退出程序",app.Quit,"White","#C14254","#FFE3E7").Margin(6)));
             DockPanel.SetDock(foot,Dock.Bottom);shell.Children.Add(foot);
             shell.Children.Add(Settings?Preferences():Appearance?StylePage():Scenes?ScenePage():Dashboard());
@@ -109,7 +110,7 @@ namespace Freeworker
         {
             bool folder=Organizer.Mirror(z);
             string code=folder?"\uE8B7":z.CategoryId==-1?"\uECA5":new[]{"\uECAA","\uE8A5","\uEB9F","\uE8B7","\uE8A9","\uE7F4"}[z.CategoryId];
-            var badge=Ui.Box(Ui.Glyph(code,19,"White"),Ui.Colors[z.Color],10);badge.Width=37;badge.Height=37;
+            var badge=Ui.Box(Ui.Glyph(code,19,"White"),Ui.Palette(Ui.Colors,z.Color),10);badge.Width=37;badge.Height=37;
             string sub=app.Kind(z);
             if(folder)sub+="   ·   "+DesktopScan.Label(z.Folder);
             var titles=Ui.Col(Ui.Text(z.Title,14,Ui.Ink,true),Ui.Text(sub,12,Ui.Muted).Margin(0,3)).Margin(12,0,12);

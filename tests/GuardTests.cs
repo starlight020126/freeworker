@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -10,6 +10,10 @@ static class GuardTests {
     [STAThread] static int Main(string[] args){
         if(args.Length==3&&args[0]=="--recover-layer")return DesktopLayer.Watch(args);
         if(args.Length==1&&args[0]=="--test-owner"){
+            DesktopLayer.FailHide=true;
+            if(DesktopLayer.Apply(false)||DesktopLayer.Lost)return 3;
+            DesktopLayer.FailHide=false;
+            // A leaked property from the failed attempt would prevent this retry.
             if(!DesktopLayer.Apply(false))return 4;
             // End the owner without running the application's normal shutdown/restore handler.
             Thread.Sleep(100);Environment.Exit(27);

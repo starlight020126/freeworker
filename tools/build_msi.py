@@ -1,4 +1,4 @@
-"""Optional per-user Windows Installer package. Use Python 3.10-3.12 on Windows.
+﻿"""Optional per-user Windows Installer package. Use Python 3.10-3.12 on Windows.
 Run after build.ps1: python tools/build_msi.py build/freeworker.exe
 """
 import sys
@@ -8,10 +8,10 @@ from msilib import schema, sequence
 
 exe = Path(sys.argv[1]).resolve(strict=True)
 assert exe.name == "freeworker.exe"
-version = "2.0.2"
+version = "2.0.4"
 output = exe.with_name("freeworker-" + version + "-setup.msi")
 db = m.init_database(str(output),schema,"freeworker",
-    "{3745D9D7-569C-4037-9160-63ED61BDDF94}",version,"freeworker")
+    "{37E43088-03FD-4BAE-856B-ABE3B4152A8B}",version,"freeworker")
 summary = db.GetSummaryInformation(5)
 summary.SetProperty(m.PID_TEMPLATE, "Intel;1033")
 summary.SetProperty(m.PID_WORDCOUNT, 10)  # embedded cabinet, per-user

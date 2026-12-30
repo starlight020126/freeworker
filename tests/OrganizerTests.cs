@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -121,13 +121,19 @@ public static class OrganizerTests
         z.Collapsed = false;
         Organizer.Clamp(z, screens);
         Check(main.Contains(Visible(z)) && z.Height == 456, "expanded returns inside work area");
+        var saved=Visible(z);
+        Organizer.Clamp(z,new Rect[0]);Organizer.Clamp(z,null);
+        Check(Visible(z)==saved,"no screen retains last position");
+        var edge=Layout.Default();
+        Check(!Organizer.Arrange(edge,new Rect(0,0,288,368))&&edge.Zones[1].Top-edge.Zones[0].Top==164,
+            "two rows exactly fit at four pixels separation");
         Check(!Organizer.Arrange(new Layout(), main), "empty layout");
         foreach (Rect area in new [] { main, left, new Rect(10, 25, 1024, 700), new Rect(0, 0, 800, 536),
             new Rect(0, 0, 640, 440), new Rect(0, 0, 300, 200), new Rect(0, 0, 210, 120) })
         {
             var l = new Layout();
             int cap = Math.Max(1, (int)((area.Width - 44 + 12) / 256)) *
-                      Math.Max(1, (int)((area.Height - 44 + 12) / 172));
+                      Math.Max(1, (int)((area.Height - 44 + 4) / 164));
             for (int i = 1; i <= cap + 2; i++)
             {
                 var fresh = new Zone();
@@ -155,6 +161,17 @@ public static class OrganizerTests
         try
         {
             TestSync(dir);
+            var rules=Layout.Default();
+            string dotted=Directory.CreateDirectory(Path.Combine(dir,"data.txt")).FullName;
+            var file=Path.Combine(dir,"test.txt");
+            rules.Rules[".txt"]=rules.Zones[0].Id;
+            rules.Managed.AddRange(new[]{file,file.ToUpperInvariant()});
+            Check(Organizer.Sync(rules,new[]{file,file.ToLowerInvariant(),dotted}),"rule and directory");
+            Check(rules.Managed.Count==2&&rules.Zones[0].Paths.Single()==file&&Category(rules,3).Paths.Single()==dotted,
+                "case-insensitive managed set and directory routing");
+            rules.Managed.Add(file.ToUpperInvariant());
+            Check(Organizer.Sync(rules,new[]{file,dotted})&&rules.Managed.Count==2,"remove old duplicates");
+            Directory.Delete(dotted);
             TestGeometry();
             Console.WriteLine("freeworker organizer tests: " + checks + " passed.");
             return 0;

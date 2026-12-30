@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,6 +18,9 @@ namespace Freeworker
     internal static class Ui
     {
         public const string Ink="#152A32", Muted="#556B72", Accent="#08685F", Pale="#DAF0EA", Line="#DAE5E4", Paper="#F1F6F5";
+        internal static string Palette(string[] colors,int index){
+            return colors[index>=0&&index<colors.Length?index:0];
+        }
         public static readonly string[] Colors = { "#7970F7", "#399DEB", "#26B99A", "#EAAB4F", "#DA78AF", "#8A9CB7" };
         public static readonly string[] Light = { "#B7B3FF", "#95D5FF", "#80E9CF", "#FFCF86", "#FFAECD", "#CAD6EA" };
         public static readonly string[] Shades = { "#242628", "#172F4C", "#123F40", "#463628", "#432B42", "#252F43" };
@@ -204,12 +207,31 @@ namespace Freeworker
             return new ContextMenu{ PlacementTarget=element,Placement=atMouse?PlacementMode.MousePoint:PlacementMode.Bottom,
                 FontFamily=Font,FontSize=13,Foreground=B(Ink),Background=B("#FCFCFF"),BorderBrush=B(Line),Padding=new Thickness(3) };
         }
-        static ImageSource logo;
-        public static ImageSource Logo()
-        {
-            if(logo!=null)return logo;
-            using (var icon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location))
-            { var src=Imaging.CreateBitmapSourceFromHIcon(icon.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());src.Freeze();return logo=src; }
+        static readonly ImageSource[] logos=new ImageSource[2];
+        static Stream IconData(bool silver){
+            return typeof(Ui).Assembly.GetManifestResourceStream(silver?"Freeworker.Silver":"Freeworker.Ink");
+        }
+        internal static bool DarkTaskbar(){
+            try{
+                object mode=Microsoft.Win32.Registry.GetValue(
+                    @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","SystemUsesLightTheme",null);
+                return mode is int?(int)mode==0:SystemColors.WindowColor.R<128;
+            }catch(Exception ex){Diag.Write("Icon.Theme",ex);return false;}
+        }
+        public static System.Drawing.Icon TrayLogo(bool silver){
+            using(var stream=IconData(silver))
+            using(var icon=new System.Drawing.Icon(stream,System.Windows.Forms.SystemInformation.SmallIconSize))
+                return (System.Drawing.Icon)icon.Clone();
+        }
+        public static ImageSource Logo(bool silver=false){
+            int i=silver?1:0;
+            if(logos[i]!=null)return logos[i];
+            using(var stream=IconData(silver)){
+                var decoder=new IconBitmapDecoder(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
+                var image=decoder.Frames.First(f=>f.PixelWidth==64);
+                image.Freeze();
+                return logos[i]=image;
+            }
         }
         public static void WindowBase(Window w, double width, double height)
         {
@@ -294,7 +316,7 @@ namespace Freeworker
                     if(state.HasValue)icon=Shell.BinImage(state.Value,pixels);
                     if(icon==null)icon=Shell.FileIcon(SystemItems.Bin,pixels);
                 }
-            }catch{}
+            }catch(Exception ex){Diag.Write("Icon.Bin",ex);}
             dispatcher.BeginInvoke(new Action(delegate{
                 checking=false;if(pixels!=binPixels){binState=null;CheckBin();return;}
                 if(icon==null)return;
@@ -339,7 +361,7 @@ namespace Freeworker
                 try {
                     int i=key.IndexOf('\n');
                     source=Shell.FileIcon(key.Substring(i+1),int.Parse(key.Substring(0,i)));
-                } catch {}
+                } catch(Exception ex){Diag.Write("Icon.Load",ex);}
                 dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {
                     if(source!=null)
                     {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.Win32;
 
@@ -39,9 +39,9 @@ namespace Freeworker
                 using (RegistryKey key = hive.OpenSubKey(subkey, false))
                     return key == null ? null : key.GetValue(Computer.Substring(2)) as int?;
             }
-            catch (UnauthorizedAccessException) { return null; }
-            catch (System.Security.SecurityException) { return null; }
-            catch (System.IO.IOException) { return null; }
+            catch(UnauthorizedAccessException err){Diag.Write("SystemItems",err);return null; }
+            catch(System.Security.SecurityException err){Diag.Write("SystemItems",err);return null; }
+            catch(System.IO.IOException err){Diag.Write("SystemItems",err);return null; }
         }
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -65,6 +65,7 @@ namespace Freeworker
         void HeaderDown(object sender,MouseButtonEventArgs e)
         {
             if(!Ui.HeaderHit(e.OriginalSource)||editingTitle)return;
+            if(e.ClickCount==1&&Keyboard.Modifiers==ModifierKeys.None)host.ClearChoices();
             if(e.ClickCount==2)
             {
                 e.Handled=true;
@@ -92,7 +93,7 @@ namespace Freeworker
             if(revealing)ApplyPosition();
             host.Remember();Changing=true;
             try{DragMove();}
-            catch(InvalidOperationException){}
+            catch(InvalidOperationException err){Diag.Write("InlineTitle",err);}
             finally{Changing=false;FinishMove();}
         }
         void UpdateCaption()

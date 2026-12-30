@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -21,7 +21,7 @@ namespace Freeworker
         public Layout Data;
         public bool Quitting;
         readonly DesktopMode desktop;
-        public bool HidingIcons {get{return desktop.Owns;}}
+        public bool HidingIcons {get{return layerOwned;}}
         bool soloActive, modeWarning;
         public readonly IconLoader Icons=new IconLoader();
         readonly Dictionary<Zone,ZoneWindow> windows=new Dictionary<Zone,ZoneWindow>();
@@ -43,6 +43,7 @@ namespace Freeworker
         internal Func<List<string>> ScanDesktop=DesktopScan.Files;
         public Host(string settingsFolder,EventWaitHandle signal,DesktopMode icons=null)
         {
+            asyncLayer=icons==null;
             desktop=icons??DesktopLayer.Create(settingsFolder);
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
             folder=settingsFolder;store=new LayoutStore(Path.Combine(folder,"layout.json"));
@@ -50,7 +51,7 @@ namespace Freeworker
             saveTimer.Tick+=delegate{Flush();};
             int ticks=0;
             settle.Tick+=delegate{settle.Stop();if(scanning)QueueScan();else Scan();};
-            syncTimer.Tick+=delegate{Icons.CheckBin();if(++ticks%5==0||missingPins.Count>0||DesktopLayer.Lost)Scan();};
+            syncTimer.Tick+=delegate{Icons.CheckBin();if(++ticks%5==0||missingPins.Count>0||LayerLost)Scan();};
         }
         protected override void OnStartup(StartupEventArgs args)
         {
@@ -116,9 +117,26 @@ namespace Freeworker
             Dispatcher.BeginInvoke(new Action(ScreenChanged));
         }
 
+        bool silverIcon;
+        void RefreshTrayTheme(object sender,UserPreferenceChangedEventArgs e){
+            if(Quitting||Dispatcher.HasShutdownStarted)return;
+            Dispatcher.BeginInvoke(new Action(delegate{
+                if(Quitting||tray==null)return;
+                bool silver=Ui.DarkTaskbar();
+                if(silverIcon==silver)return;
+                var old=trayIcon;
+                tray.Icon=trayIcon=Ui.TrayLogo(silver);
+                hub.Icon=Ui.Logo(silver);
+                silverIcon=silver;
+                old.Dispose();
+            }));
+        }
         void MakeTray()
         {
-            trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
+            silverIcon=Ui.DarkTaskbar();
+            hub.Icon=Ui.Logo(silverIcon);
+            trayIcon=Ui.TrayLogo(silverIcon);
+            SystemEvents.UserPreferenceChanged+=RefreshTrayTheme;
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add("管理桌面分区",null,delegate{ShowHub();});
             menu.Items.Add("搜索文件…",null,delegate{FindItem();});
@@ -158,7 +176,7 @@ namespace Freeworker
             saveTimer.Stop();
             if(!dirty || Data==null)return;
             try{store.Save(Data);dirty=false;saveWarned=false;}
-            catch(Exception ex){if(!saveWarned){saveWarned=true;Info("无法保存布局。可在偏好设置中导出备份。\n"+ex.Message);}}
+            catch(Exception ex){Diag.Write("Layout.Save",ex);if(!saveWarned){saveWarned=true;Info("无法保存布局。可在偏好设置中导出备份。\n"+ex.Message);}}
         }
         public void Quit()
         {
@@ -175,9 +193,10 @@ namespace Freeworker
             Quitting=true;
             drawTimer.Stop();CancelDraw();
             SystemEvents.DisplaySettingsChanged-=OnDisplay;
+            SystemEvents.UserPreferenceChanged-=RefreshTrayTheme;
             if(waitHandle!=null)waitHandle.Unregister(null);
             syncTimer.Stop();
-            if(HidingIcons)RestoreIcons(true);
+            RestoreIcons(true);
             Flush();
 
             StopWatching();
@@ -200,17 +219,25 @@ namespace Freeworker
             ClearLoose();Icons.Clear();foreach(var w in windows.Values)w.InvalidateTiles(); Scan();Update(false);
         }
         HashSet<string> missingPins=new HashSet<string>(Organizer.Paths);
-        internal static bool MissingLocalPin(string path){
-            if(string.IsNullOrEmpty(path)||path.Length<4||path[1]!=':'||path[2]!='\\'||SystemItems.Is(path))return false;
+        internal enum PinState { Present, Missing, Offline, Denied, Unverified }
+        internal static bool MissingLocalPin(string path){return ProbePin(path)==PinState.Missing;}
+        internal static PinState ProbePin(string path){
+            if(string.IsNullOrEmpty(path)||path.Length<4||path[1]!=':'||path[2]!='\\'||SystemItems.Is(path))return PinState.Unverified;
             try{
-                if(new DriveInfo(Path.GetPathRoot(path)).DriveType!=DriveType.Fixed)return false;
-                try{File.GetAttributes(path);return false;}
+                var drive=new DriveInfo(Path.GetPathRoot(path));
+                if(drive.DriveType==DriveType.NoRootDirectory){Diag.Write("Pin.Offline");return PinState.Offline;}
+                if(drive.DriveType!=DriveType.Fixed)return PinState.Unverified;
+                if(!drive.IsReady){Diag.Write("Pin.Offline");return PinState.Offline;}
+                try{File.GetAttributes(path);return PinState.Present;}
                 catch(FileNotFoundException){
-                    string parent=Path.GetDirectoryName(path);
-                    if(!Directory.Exists(parent))return false;
-                    return Directory.GetFileSystemEntries(parent,Path.GetFileName(path)).Length==0;
+                    // Enumerate the parent to distinguish absent entries from inaccessible ones.
+                    return Directory.GetFileSystemEntries(Path.GetDirectoryName(path),Path.GetFileName(path)).Length==0
+                        ?PinState.Missing:PinState.Present;
                 }
-            }catch(Exception){return false;}
+            }catch(UnauthorizedAccessException ex){Diag.Write("Pin.Denied",ex);return PinState.Denied;}
+            catch(System.Security.SecurityException ex){Diag.Write("Pin.Denied",ex);return PinState.Denied;}
+            catch(DriveNotFoundException ex){Diag.Write("Pin.Offline",ex);return PinState.Offline;}
+            catch(Exception ex){Diag.Write("Pin.Unverified",ex);return PinState.Unverified;}
         }
         internal bool PruneMissingPins(HashSet<string> missing){
             bool changed=false;
@@ -224,7 +251,7 @@ namespace Freeworker
         {
             if(Quitting)return;
             WatchFolders(true);
-            if(DesktopLayer.Lost && desktop.Restore()){soloActive=false;SyncDesktop();}
+            if(LayerLost){RestoreIcons(true);resyncLayer=true;}
             if(scanning)QueueScan();
             if(!scanning)
             {
@@ -233,18 +260,22 @@ namespace Freeworker
                 var pins=Data.Zones.Where(z=>!Organizer.Mirror(z)).SelectMany(z=>z.Paths).Except(Data.AutoSort?Data.Managed:new List<string>(),Organizer.Paths).ToArray();
                 var missing=new HashSet<string>(Organizer.Paths);
                 var candidates=arrivals.ToArray();arrivals.Clear();
+                var prior=identities;
+                bool recover=reconcilePins;reconcilePins=false;
                 Dictionary<string,string> next=null,created=null;
                 Task.Run(()=>{
                     var files=ScanDesktop();
                     foreach(var p in pins)if(MissingLocalPin(p))missing.Add(p);
                     next=PinIdentity.Capture(pins.Where(p=>!missing.Contains(p)));
                     created=PinIdentity.Capture(missing.Count==0?new string[0]:candidates);
+                    if(recover)PinIdentity.RecoverNames(missing,prior,created);
                     return files;
                 }).ContinueWith(task=>{
                     Dispatcher.BeginInvoke(new Action(delegate{
                         scanning=false;
-                        if(Quitting || snapshot!=Data||revision!=renameRevision)return;
-                        if(task.IsFaulted){Debug.WriteLine(task.Exception);return;}
+                        if(Quitting||snapshot!=Data)return;
+                        if(revision!=renameRevision){reconcilePins|=recover;QueueScan();return;}
+                        if(task.IsFaulted){reconcilePins|=recover;Diag.Write("Desktop.Scan",task.Exception);return;}
                         if(FollowMoves(missing,next,created))return;
                         if(PruneMissingPins(missing))Update(true);
                         if(task.Result!=null)MergeDesktop(task.Result);
@@ -278,6 +309,7 @@ namespace Freeworker
                 Dispatcher.BeginInvoke(new Action(delegate{
                     reading.Remove(z);
                     if(Quitting || !Data.Zones.Contains(z) || path!=z.Folder||revision!=renameRevision)return;
+                    if(task.IsFaulted)Diag.Write("Mirror.Scan",task.Exception);
                     bool unavailable=task.IsFaulted || task.Result==null;
                     var items=unavailable?Items(z):task.Result;
                     if(mirrors.ContainsKey(z) && unavailable==offline.Contains(z) && items.SequenceEqual(mirrors[z]))return;
@@ -317,25 +349,6 @@ namespace Freeworker
         }
         void SyncDesktop(){
             SyncLayer();SyncLoose();WatchFolders();SyncDrawTimer();
-        }
-        void SyncLayer()
-        {
-            bool wanted=Data.OnlyZones&&!Data.Hidden&&Data.Zones.Any(z=>Items(z).Count>0);
-            if(!wanted)
-            {
-                SetQuiet(false);
-                soloActive=false;
-                if(HidingIcons)RestoreIcons();
-                modeWarning=false;
-                return;
-            }
-            if(soloActive||modeWarning)return;
-            soloActive=desktop.Activate();
-            if(!soloActive)
-            {
-                modeWarning=true;
-                Info("暂时无法安全收起原桌面图标，已保留系统显示状态。可在偏好设置中重新开启「只显示分区」。");
-            }
         }
         public void ToggleHidden(){if(quiet){SetQuiet(false);return;}Data.Hidden=!Data.Hidden;Update(true);}
         public void TitleChanged()
@@ -397,12 +410,12 @@ namespace Freeworker
                 var set=new HashSet<string>(added,Organizer.Paths);
                 Data.Managed.RemoveAll(set.Contains);Data.Excluded.RemoveAll(set.Contains);z.Add(added);
             }else Organizer.Pin(Data,z,added);
-            if(before!=null&&!added.Contains(before,Organizer.Paths)&&z.Paths.Contains(before))
+            if(before!=null&&!added.Contains(before,Organizer.Paths)&&z.Paths.Contains(before,Organizer.Paths))
             {
                 var set=new HashSet<string>(added,Organizer.Paths);
                 var toMove=z.Paths.Where(set.Contains).ToList();
                 z.Paths.RemoveAll(set.Contains);
-                z.Paths.InsertRange(z.Paths.IndexOf(before),toMove);
+                z.Paths.InsertRange(z.Paths.FindIndex(p=>Organizer.Paths.Equals(p,before)),toMove);
             }
             z.Collapsed=false;Data.Hidden=false;Organizer.Clamp(z,Screens(),Data.BarHeight);Update(true);
         }

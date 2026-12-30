@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -42,11 +42,22 @@ namespace Freeworker
             return IntPtr.Zero;
 #endif
         }
+#if TESTING
+        internal static bool FailHide=false;
+#endif
+        // Called only by the layer worker or the separate recovery process.
         static bool Change(IntPtr w,bool show)
         {
+#if TESTING
+            if(!show&&FailHide)return false;
+#endif
             if(!ShowWindowAsync(w,show?8:0))return false;
-            for(int i=0;i<40;i++){Thread.Sleep(5);if(IsWindowVisible(w)==show)return true;}
-            return false;
+            var clock=Stopwatch.StartNew();
+            while(IsWindowVisible(w)!=show){
+                if(clock.ElapsedMilliseconds>=200)return false;
+                Thread.Sleep(5);
+            }
+            return true;
         }
         static bool Restore(IntPtr w,IntPtr id)
         {
@@ -56,8 +67,9 @@ namespace Freeworker
 #else
             bool restore=Shell.DesktopIconsVisible()!=false;
 #endif
-            if(restore&&!IsWindowVisible(w)&&!Change(w,true))return false;
-            RemoveProp(w,Key);return true;
+            // The owner can die between posting a hide and Explorer processing it.
+            if(restore&&(id!=owner||!IsWindowVisible(w))&&!Change(w,true))return false;
+            return GetProp(w,Key)!=id||RemoveProp(w,Key)==id;
         }
         static bool GuardReady()
         {
@@ -66,7 +78,9 @@ namespace Freeworker
             using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,signal)){
                 guard=Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location,
                     "--recover-layer "+owner+" "+signal){UseShellExecute=false,CreateNoWindow=true});
-                return ready.WaitOne(3000)&&!guard.HasExited;
+                if(ready.WaitOne(3000)&&!guard.HasExited)return true;
+                guard.Dispose();guard=null;
+                return false;
             }
         }
         // Same-session helper waits on a process handle, never installed as a startup item.
@@ -84,7 +98,8 @@ namespace Freeworker
                     }
                     return 1;
                 }
-            }catch{return 2;}
+            }catch(Exception ex){Diag.Write("DesktopLayer.Watch",ex);return 2;}
+            finally{Diag.Flush();}
         }
         public static bool? Visible()
         {
@@ -97,8 +112,23 @@ namespace Freeworker
                 if(show){if(!Restore(owned,owner))return false;owned=IntPtr.Zero;return true;}
                 if(!GuardReady())return false;
                 var w=Find();if(w==IntPtr.Zero||!IsWindowVisible(w)||GetProp(w,Key)!=IntPtr.Zero||!SetProp(w,Key,owner))return false;
-                owned=w;return Change(w,false);
-            }catch{return false;}
+                bool hidden=false;
+                try{
+                    hidden=Change(w,false);
+                    if(hidden)owned=w;
+                    return hidden;
+                }finally{
+                    if(!hidden){
+                        owned=IntPtr.Zero;
+                        if(GetProp(w,Key)==owner){
+                            // A timed-out hide can still be queued in Explorer.
+                            try{ShowWindowAsync(w,8);}
+                            finally{if(GetProp(w,Key)==owner)RemoveProp(w,Key);}
+                        }
+                        Diag.Write("DesktopLayer.HideFailed");
+                    }
+                }
+            }catch(Exception ex){Diag.Write("DesktopLayer.Apply",ex);return false;}
         }
         public static bool Lost {get{return owned!=IntPtr.Zero&&(GetProp(owned,Key)!=owner||IsWindowVisible(owned)||guard==null||guard.HasExited);}}
         public static DesktopMode Create(string folder)
@@ -106,7 +136,7 @@ namespace Freeworker
             var old=Path.Combine(folder,"restore-desktop.flag");
             try{
                 if(File.Exists(old)&&File.ReadAllText(old).Trim()=="visible"&&Shell.RestoreLegacyIcons())File.Delete(old);
-            }catch(IOException){}catch(UnauthorizedAccessException){}
+            }catch(IOException ex){Diag.Write("DesktopLayer.Legacy",ex);}catch(UnauthorizedAccessException ex){Diag.Write("DesktopLayer.Legacy",ex);}
             return new DesktopMode(Visible,Apply);
         }
     }

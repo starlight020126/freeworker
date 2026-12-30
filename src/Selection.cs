@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -13,20 +13,31 @@ namespace Freeworker {
     internal sealed partial class Host {
         Zone scope;
         string anchor;
+        readonly WeakReference namePress=new WeakReference(null);
+#if TESTING
+        internal Point? TestLabelPoint=null;
+#endif
+        // The label reserves two full lines even for a two-letter shortcut.
+        // Ask WPF for a text hit without snapping nearby blank space to a character.
+        internal static bool NameHit(TextBlock label,Point point){
+            if(!label.IsArrangeValid||!new Rect(label.RenderSize).Contains(point))return false;
+            return label.GetPositionFromPoint(point,false)!=null;
+        }
         readonly HashSet<string> chosen=new HashSet<string>(Organizer.Paths);
         List<string> OrderFor(Zone z){
             return z!=null?Items(z):desktopFiles.Where(loose.ContainsKey).Distinct(Organizer.Paths).ToList();
         }
         internal void PaintChoice(Zone z,Border tile){
-            tile.Background=Ui.B(scope==z&&chosen.Contains((string)tile.Tag)?"#905C9FE8":
-                tile.IsMouseOver?"#30FFFFFF":z==null?"#01000000":"Transparent");
+            bool selected=scope==z&&chosen.Contains((string)tile.Tag);
+            tile.Background=Ui.B(selected?(tile.IsMouseOver?"#6865AEF4":"#4965AEF4"):
+                tile.IsMouseOver?"#24FFFFFF":z==null?"#01000000":"Transparent");
         }
         void PaintChoices(){
             foreach(var w in windows.Values)w.PaintChoices();
             foreach(var w in loose.Values)PaintChoice(null,(Border)w.Content);
         }
         internal void ClearChoices(){
-            anchor=null;scope=null;chosen.Clear();PaintChoices();
+            namePress.Target=null;anchor=null;scope=null;chosen.Clear();PaintChoices();
         }
         void Choose(Zone z,string path,ModifierKeys mods){
             if(scope!=z){scope=z;chosen.Clear();anchor=null;}
@@ -142,22 +153,30 @@ namespace Freeworker {
             if(!SystemItems.Is(path)&&System.IO.Directory.Exists(path))WireFolder(z,tile,path);
             tile.MouseEnter+=delegate{PaintChoice(z,tile);};
             tile.MouseLeave+=delegate{PaintChoice(z,tile);};
-            Point? start=null;bool defer=false,rename=false;
+            Point? start=null;bool defer=false;
             tile.KeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.Key==Key.F2){e.Handled=true;if(scope==z&&chosen.Count==1&&chosen.Contains(path))EditName(tile,label,path);}
             };
             tile.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
-                e.Handled=true;focus();start=null;
+                e.Handled=true;start=null;
                 var mods=Keyboard.Modifiers;
-                bool onName=e.OriginalSource==label&&!SystemItems.Is(path);
+                bool onName=false;
+                if(mods==ModifierKeys.None&&e.OriginalSource==label&&!SystemItems.Is(path)){
+                    Point point=e.GetPosition(label);
 #if TESTING
-                Console.WriteLine("clicked "+e.OriginalSource+" "+onName+" "+tile.IsLoaded+" "+e.ClickCount);
+                    if(TestLabelPoint.HasValue)point=TestLabelPoint.Value;
 #endif
-                rename=onName&&mods==ModifierKeys.None&&scope==z&&chosen.Count==1&&chosen.Contains(path);
+                    onName=NameHit(label,point);
+                }
+                bool rename=onName&&namePress.Target==label&&scope==z&&chosen.Count==1&&chosen.Contains(path);
+                namePress.Target=e.ClickCount==1&&onName?label:null;
+                focus();
                 defer=mods==ModifierKeys.None&&scope==z&&chosen.Count>1&&chosen.Contains(path)&&e.ClickCount==1;
                 if(!defer)Choose(z,path,mods);
                 if(e.ClickCount==2&&mods==ModifierKeys.None){
-                    if(onName)Dispatcher.BeginInvoke(new Action(()=>{if(tile.IsLoaded)EditName(tile,label,path);}));
+                    if(rename)Dispatcher.BeginInvoke(new Action(()=>{
+                        if(tile.IsLoaded&&scope==z&&chosen.Count==1&&chosen.Contains(path))EditName(tile,label,path);
+                    }));
                     else open();
                     return;
                 }
@@ -165,9 +184,7 @@ namespace Freeworker {
             };
             tile.MouseLeftButtonUp+=delegate{
                 if(start.HasValue&&defer)Choose(z,path,ModifierKeys.None);
-                bool edit=rename&&start.HasValue;
                 start=null;tile.ReleaseMouseCapture();
-                if(edit)EditName(tile,label,path);
             };
             tile.LostMouseCapture+=delegate{start=null;};
             tile.MouseMove+=delegate(object sender,MouseEventArgs e){
@@ -175,6 +192,7 @@ namespace Freeworker {
                 if(e.LeftButton!=MouseButtonState.Pressed){start=null;tile.ReleaseMouseCapture();return;}
                 if((e.GetPosition(tile)-start.Value).Length<6)return;
                 start=null;tile.ReleaseMouseCapture();
+                namePress.Target=null;
                 var batch=OrderFor(z).Where(chosen.Contains).ToArray();
                 if(scope==z&&batch.Contains(path,Organizer.Paths))DragFiles(tile,z,batch);
             };

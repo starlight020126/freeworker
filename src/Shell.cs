@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -93,7 +93,7 @@ namespace Freeworker
                 fallback.Freeze();
                 return fallback;
             }
-            catch (Exception) { return null; }
+            catch(Exception err){Diag.Write("Shell",err);return null; }
             finally { if (info.Icon != IntPtr.Zero) DestroyIcon(info.Icon); }
         }
 
@@ -338,7 +338,7 @@ namespace Freeworker
                 folder.GetCurrentFolderFlags(out flags);
                 return (flags & FWF_NOICONS) == 0;
             }
-            catch (Exception) { return null; } // Shell restart, policies, or alternate desktop.
+            catch(Exception err){Diag.Write("Shell",err);return null; } // Shell restart, policies, or alternate desktop.
             finally
             {
                 Release(activeView);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Windows;
@@ -22,7 +22,6 @@ namespace Freeworker
         readonly DockPanel dock=new DockPanel();
         readonly List<Thumb> grips=new List<Thumb>();
         internal Func<System.Drawing.Point> Pointer=()=>System.Windows.Forms.Cursor.Position;
-        int lastSize=-1,lastColor=-1; string[] shown;
         readonly WrapPanel tiles=new WrapPanel();
         readonly ScrollViewer viewer;
         readonly Border pager;
@@ -192,12 +191,15 @@ namespace Freeworker
             grip.DragStarted+=delegate{
                 if(host.Data.Locked || (Folded&&y!=0))return;
                 if(revealing)ApplyPosition();
+                var source=PresentationSource.FromVisual(this);
+                var target=source==null?null:source.CompositionTarget;
+                if(target==null||monitor==null)return;
+                scale=target.TransformFromDevice;
                 host.Remember();free=AltHeld();
                 Changing=active=true;
                 origin=Pointer();start=new Rect(deskX,deskY,Width,Height);
                 area=monitor.Work;
                 if(area.Width==0)area=SystemParameters.WorkArea;
-                scale=PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
             };
             grip.DragStarted+=delegate{if(active)poll.Start();};
             grip.DragDelta+=delegate{resize();};
@@ -340,13 +342,17 @@ namespace Freeworker
             };
             mask.BeginAnimation(RectangleGeometry.RectProperty,anim);
         }
-        void RenderCore()
-        {
+        void RenderCore(){
             if(!zone.Collapsed){peeking=false;hoverTimer.Stop();}
-            ApplyPosition();if(!preparing)Tint(); Title="freeworker · "+zone.Title;
+            ApplyPosition();
+            if(!preparing)Tint();
+            RenderHeader();
+            RenderPage(host.Items(zone));
+        }
+        void RenderHeader(){
+            Title="freeworker · "+zone.Title;
             header.Cursor=host.Data.Locked?Cursors.Arrow:Cursors.SizeAll;
             header.Background=Brushes.Transparent;
-            var items=host.Items(zone);
             if(caption==null){
                 more=Ui.Mini("\uE700","分区菜单",()=>{var menu=host.CompactMenu(zone,more,false,BeginTitleEdit,false);KeepMenu(menu);menu.IsOpen=true;},true);
                 close=Ui.Mini("\uE711","移除分区（需确认）",()=>host.DeleteZone(zone),true);
@@ -358,96 +364,12 @@ namespace Freeworker
                 bar.Children.Insert(0,Ui.WithShadow(caption));header.Child=bar.Margin(8,0,8);ShowControls(IsMouseOver);
             }
             caption.FontSize=host.Data.HeadingSize;
-            panel.CornerRadius=new CornerRadius(host.Data.Roundness);
+            panel.CornerRadius=new CornerRadius(Math.Max(0,Math.Min(16,host.Data.Roundness)));
             FontFamily=Ui.Font;caption.FontFamily=titleInput.FontFamily=Ui.Heading;
             UpdateCaption();
             if(host.Kind(zone)=="目录离线")caption.Text+=" · 离线";
             foreach(var grip in grips)
                 grip.Visibility=host.Data.Locked||(Folded&&((Vector)grip.Tag).Y!=0)?Visibility.Collapsed:Visibility.Visible;
-            viewer.Visibility=Folded&&!preparing?Visibility.Collapsed:Visibility.Visible;
-            pages=Math.Max(1,(items.Count+PageSize-1)/PageSize); Page=Math.Min(Page,pages-1);
-            pager.Visibility=pages>1&&(!Folded||preparing)?Visibility.Visible:Visibility.Collapsed;
-            pageText.Text=(Page+1)+" / "+pages;
-            if(Folded&&shown!=null)return;
-            var current=items.Skip(Page*PageSize).Take(PageSize).ToArray();
-            int pixels=zone.EffectiveIconSize(host.Data);
-            if(current.Length>0&&shown!=null&&pixels==lastSize&&zone.Color==lastColor&&shown.SequenceEqual(current))return;
-            shown=current;lastSize=pixels;lastColor=zone.Color;
-            tiles.Children.Clear();
-            if(items.Count==0)
-            {
-                string msg=Organizer.Mirror(zone)?host.FolderStatus(zone):"拖入文件、文件夹或快捷方式";
-                var tip=Ui.Col(Ui.Glyph(Organizer.Mirror(zone)?"\uE8B7":"\uE896",26,Ui.Light[zone.Color]),
-                    Ui.Text(msg,13,"#EFF4FF").Center().Margin(0,8)).Center();
-                viewer.Content=tip;viewer.VerticalContentAlignment=VerticalAlignment.Center;
-                return;
-            }
-            viewer.VerticalContentAlignment=VerticalAlignment.Top;
-            viewer.Content=tiles;
-            foreach(string path in current) tiles.Children.Add(Tile(path));
-        }
-#if TESTING
-        internal Action<string> OpenOverride { get; set; }
-#endif
-        void OpenTile(string path)
-        {
-#if TESTING
-            if(OpenOverride!=null){OpenOverride(path);return;}
-#endif
-            host.Open(path,false);
-        }
-        bool pointerFocus;
-        internal void FocusTile(FrameworkElement tile)
-        {
-            pointerFocus=true;
-            try{tile.Focus();}finally{pointerFocus=false;}
-        }
-        internal void InvalidateTiles(){shown=null;}
-        FrameworkElement Tile(string path)
-        {
-            int size=zone.EffectiveIconSize(host.Data);
-            int width=size+48+host.Data.Spacing;
-            var img=new DesktopIcon(host.Icons,path,size);
-            var name=Ui.Text(DesktopScan.Label(path),12,"White").Margin(4,5,4,0);name.TextWrapping=TextWrapping.Wrap;
-            name.TextAlignment=TextAlignment.Center;name.Height=34;name.LineHeight=16;
-            var fallback=Ui.Glyph("\uE7C3",size*0.8,Ui.Light[zone.Color]);
-            var artwork=new Grid {Height=size,Width=size};
-            if(img.Source==null)
-            {
-                artwork.Children.Add(fallback);
-                fallback.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Source"){
-                    Source=img,Converter=new MissingIconVisibility()});
-            }
-            artwork.Children.Add(img);
-            var col=Ui.Col(artwork,Ui.WithShadow(name));
-            var icon=Ui.Box(col,"Transparent",5);
-            icon.ToolTip=SystemItems.Label(path)??path;icon.Tag=path;icon.Width=width;icon.Height=size+50+host.Data.Spacing;
-            icon.Cursor=Cursors.Arrow;icon.Focusable=true;icon.FocusVisualStyle=null;
-            System.Windows.Automation.AutomationProperties.SetName(icon,DesktopScan.Label(path));
-            // WPF normally scrolls a partially visible tile into view on focus, moving it between clicks.
-            icon.RequestBringIntoView+=delegate(object s,RequestBringIntoViewEventArgs e){if(pointerFocus)e.Handled=true;};
-            host.WireChoice(zone,icon,name,path,()=>FocusTile(icon),()=>OpenTile(path));
-            if(path==SystemItems.Bin){
-                icon.DragOver+=delegate{icon.Background=Ui.B("#A0AF3434");};
-                icon.DragLeave+=delegate{host.PaintChoice(zone,icon);};
-                icon.Drop+=delegate{host.PaintChoice(zone,icon);};
-            }
-            icon.MouseRightButtonUp+=delegate(object s, MouseButtonEventArgs e){
-                e.Handled=true; FocusTile(icon);TileMenu(path,icon,true);
-            };
-            icon.KeyDown+=delegate(object s,KeyEventArgs e){
-                if(e.Key==Key.Enter){e.Handled=true;host.Open(path,false);}
-                if(e.Key==Key.Apps || (e.Key==Key.F10 && Keyboard.Modifiers==ModifierKeys.Shift)){e.Handled=true;TileMenu(path,icon,false);}
-
-            };
-            return icon;
-        }
-        sealed class MissingIconVisibility:System.Windows.Data.IValueConverter
-        {
-            public object Convert(object value,Type target,object parameter,System.Globalization.CultureInfo culture)
-            {return value==null?Visibility.Visible:Visibility.Collapsed;}
-            public object ConvertBack(object value,Type target,object parameter,System.Globalization.CultureInfo culture)
-            {throw new NotSupportedException();}
         }
     }
 }

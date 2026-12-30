@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Collections.Generic;
@@ -25,11 +25,11 @@ namespace Freeworker{
                     if(new LayoutStore(file).Load(out warning)==null)continue;
                     if(++kept>MaxBackups)File.Delete(file);
                 }
-            }catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+            }catch(Exception ex){Diag.Write("LayoutHistory",ex);}
         }
         internal string[] Backups(){
             try{return HistoryFiles(folder).Take(MaxBackups).ToArray();}
-            catch{return new string[0];}
+            catch(Exception err){Diag.Write("LayoutHistory",err);return new string[0];}
         }
         DateTime lastBackup;
         internal void Remember(){
@@ -48,9 +48,9 @@ namespace Freeworker{
                         string name="layout-history-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json";
                         using(var f=new StreamWriter(new FileStream(Path.Combine(dir,name),FileMode.CreateNew,FileAccess.Write)))f.Write(text);
                         TrimHistory(dir);
-                    }catch(Exception e){System.Diagnostics.Debug.WriteLine(e);}
+                    }catch(Exception e){Diag.Write("LayoutHistory",e);}
                 });
-            }catch(Exception e){System.Diagnostics.Debug.WriteLine(e);}
+            }catch(Exception e){Diag.Write("LayoutHistory",e);}
         }
         internal void UndoLayout(){
             if(history.Count==0){Info("没有可以撤销的布局调整。文件操作不在撤销范围内。");return;}

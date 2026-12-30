@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -51,6 +51,7 @@ namespace Freeworker {
                 if(dirty){release.Discard();return;}
                 PendingUpgrade=release;Quit();
             }catch(Exception ex){
+                Diag.Write("Update.Check",ex);
                 if(!Quitting&&(manual||release!=null))Info("更新未完成，当前版本可以继续使用。\n"+ex.Message+"\n请检查网络和程序目录写入权限，或从官网手动更新。");
             }finally{
                 checking=false;

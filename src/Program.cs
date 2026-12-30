@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -6,8 +6,8 @@ using System.Windows;
 [assembly:AssemblyTitle("freeworker")]
 [assembly:AssemblyDescription("桌面分区与文件夹整理")]
 [assembly:AssemblyProduct("freeworker")]
-[assembly:AssemblyVersion("2.0.2.0")]
-[assembly:AssemblyFileVersion("2.0.2.0")]
+[assembly:AssemblyVersion("2.0.4.0")]
+[assembly:AssemblyFileVersion("2.0.4.0")]
 namespace Freeworker
 {
     internal static class Program
@@ -30,7 +30,7 @@ namespace Freeworker
                     try{result=app.Run();pending=app.PendingUpgrade;}
                     finally
                     {
-                        if(app.HidingIcons)app.RestoreIcons(true);
+                        app.FinishLayer();Diag.Flush();
                         mutex.ReleaseMutex();
                     }
                 }

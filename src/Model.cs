@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -143,6 +143,9 @@ namespace Freeworker
             return layout;
         }
 
+        internal static bool ValidTint(string tint){
+            return tint!=null&&tint.Length==7&&System.Text.RegularExpressions.Regex.IsMatch(tint,"^#[a-fA-F0-9]{6}$");
+        }
         public void Normalize()
         {
             if(Rules==null)Rules=new Dictionary<string,string>();
@@ -150,7 +153,7 @@ namespace Freeworker
             HeadingSize=Math.Max(12,Math.Min(22,HeadingSize));
             Spacing=Math.Max(0,Math.Min(24,Spacing));
             FadeMs=Math.Max(0,Math.Min(600,FadeMs));
-            if(!System.Text.RegularExpressions.Regex.IsMatch(TintColor??"","^#[0-9a-fA-F]{6}$"))TintColor="";
+            if(!ValidTint(TintColor))TintColor="";
             BarHeight=Math.Max(32,Math.Min(60,BarHeight));
             Opacity = Math.Max(0, Math.Min(100, Opacity));
             HoverOpacity = Math.Max(0, Math.Min(100, HoverOpacity));
@@ -202,7 +205,7 @@ namespace Freeworker
                 try { return Read(file); }
                 catch (Exception ex)
                 {
-                    badPrimary = true;
+                    Diag.Write("Layout.Load",ex);badPrimary = true;
                     warning = "无法读取布局文件。" + ex.Message;
                 }
             }
@@ -214,7 +217,7 @@ namespace Freeworker
                     warning = (warning ?? "未找到布局文件。") + " 已从上一次备份恢复。";
                     return recovered;
                 }
-                catch (Exception ex) { warning = (warning ?? "") + "无法读取备份。" + ex.Message; }
+                catch (Exception ex) { Diag.Write("Layout.Backup",ex);warning = (warning ?? "") + "无法读取备份。" + ex.Message; }
             }
             return null;
         }
@@ -245,8 +248,8 @@ namespace Freeworker
             finally
             {
                 try { if (File.Exists(temp)) File.Delete(temp); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                catch(IOException err){Diag.Write("Model",err);}
+                catch(UnauthorizedAccessException err){Diag.Write("Model",err);}
             }
         }
     }
@@ -317,11 +320,11 @@ namespace Freeworker
                     paths.Add(item.FullName);
                 }
             }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-            catch (System.Security.SecurityException) { return null; }
-            catch (ArgumentException) { return null; }
-            catch (NotSupportedException) { return null; }
+            catch(IOException err){Diag.Write("Model",err);return null; }
+            catch(UnauthorizedAccessException err){Diag.Write("Model",err);return null; }
+            catch(System.Security.SecurityException err){Diag.Write("Model",err);return null; }
+            catch(ArgumentException err){Diag.Write("Model",err);return null; }
+            catch(NotSupportedException err){Diag.Write("Model",err);return null; }
             paths.Sort(StringComparer.CurrentCultureIgnoreCase);
             return paths;
         }

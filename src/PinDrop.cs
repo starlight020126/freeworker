@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Linq;
 using System.IO;
@@ -24,7 +24,7 @@ namespace Freeworker
                 batch=selection;
                 DragDrop.DoDragDrop(source,Payload(selection),DragDropEffects.Copy);
             }
-            catch(COMException){}
+            catch(COMException err){Diag.Write("PinDrop",err);}
             finally {batch=null;}
         }
         internal static DragDropEffects BinEffect(DragEventArgs e){
@@ -39,14 +39,14 @@ namespace Freeworker
                 if(paths==null||paths.Length==0)return;
                 var copy=paths.Distinct(Organizer.Paths).ToArray();
                 host.Dispatcher.BeginInvoke(new Action(()=>host.Recycle(copy)));
-            }catch(COMException){}
+            }catch(COMException err){Diag.Write("PinDrop",err);}
         }
         internal static DragDropEffects Effect(DragEventArgs e,Zone z)
         {
             if(Organizer.Mirror(z))return DragDropEffects.None;
             if(Internal)return DragDropEffects.Copy;
             try {if(e.Data==null || !e.Data.GetDataPresent(DataFormats.FileDrop))return DragDropEffects.None;}
-            catch(COMException){return DragDropEffects.None;}
+            catch(COMException err){Diag.Write("PinDrop.Effect",err);return DragDropEffects.None;}
             if((e.AllowedEffects&DragDropEffects.Link)!=0)return DragDropEffects.Link;
             return e.AllowedEffects & DragDropEffects.Copy;
         }
@@ -61,8 +61,8 @@ namespace Freeworker
                 if(files==null || files.Length==0 || files.Any(f=>String.IsNullOrWhiteSpace(f)||(!SystemItems.Is(f)&&!Path.IsPathRooted(f))))return;
                 host.Pin(z,files,before);e.Effects=effect;
             }
-            catch(COMException){}
-            catch(ArgumentException){}
+            catch(COMException err){Diag.Write("PinDrop",err);}
+            catch(ArgumentException err){Diag.Write("PinDrop",err);}
         }
     }
 }

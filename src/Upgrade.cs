@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -92,7 +92,7 @@ namespace Freeworker {
                 Verify(Stage);
             }catch{Discard();throw;}
         }
-        public void Discard(){try{if(Stage!=null)File.Delete(Stage);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        public void Discard(){try{if(Stage!=null)File.Delete(Stage);}catch(IOException err){Diag.Write("Upgrade",err);}catch(UnauthorizedAccessException err){Diag.Write("Upgrade",err);}}
         internal static bool StartChecked(string exe){
             string key=@"Local\freeworker-ready-"+Guid.NewGuid().ToString("N");
             using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,key))
@@ -128,8 +128,8 @@ namespace Freeworker {
                 int count=0;
                 foreach(var f in backups)try{
                     if(AssemblyName.GetAssemblyName(f.FullName).Name=="freeworker"&&++count>2)f.Delete();
-                }catch(Exception ex){Debug.WriteLine(ex);}
-            }catch(Exception ex){Debug.WriteLine(ex);}
+                }catch(Exception ex){Diag.Write("Upgrade",ex);}
+            }catch(Exception ex){Diag.Write("Upgrade",ex);}
         }
         public void Install(string exe){
             var backup=exe+"."+Guid.NewGuid().ToString("N")+".bak";
@@ -139,7 +139,7 @@ namespace Freeworker {
             }catch(Exception e){
                 Discard();
                 if(!(e is TimeoutException)&&!File.Exists(backup)&&File.Exists(exe))
-                    try{Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false});}catch{}
+                    try{Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false});}catch(Exception err){Diag.Write("Upgrade",err);}
                 System.Windows.MessageBox.Show("更新未完成。"+e.Message+"\n"+(File.Exists(backup)?"旧版备份位于 "+backup:"已保留原版本。"),"freeworker");
             }
         }
